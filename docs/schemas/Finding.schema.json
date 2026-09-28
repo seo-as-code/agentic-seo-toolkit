@@ -1,0 +1,308 @@
+{
+  "$defs": {
+    "ConfidenceMethod": {
+      "description": "How a ``confidence`` value was obtained (ADR-013).",
+      "enum": [
+        "deterministic",
+        "heuristic",
+        "expert_judgment",
+        "llm_self_reported",
+        "statistical",
+        "calibrated"
+      ],
+      "title": "ConfidenceMethod",
+      "type": "string"
+    },
+    "FindingCategory": {
+      "enum": [
+        "technical_seo",
+        "content",
+        "performance",
+        "entity",
+        "search",
+        "geo",
+        "citation",
+        "recommendation",
+        "local",
+        "international"
+      ],
+      "title": "FindingCategory",
+      "type": "string"
+    },
+    "ProducerType": {
+      "description": "Origin: who produced an object (ADR-014).",
+      "enum": [
+        "collector",
+        "normalizer",
+        "analyzer",
+        "rule",
+        "llm",
+        "human",
+        "agent",
+        "reporter"
+      ],
+      "title": "ProducerType",
+      "type": "string"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "run_id": {
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/TransformationStep"
+          },
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "run_id"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "Severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "TransformationStep": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step_id": {
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        },
+        "producer_type": {
+          "$ref": "#/$defs/ProducerType"
+        },
+        "producer_id": {
+          "minLength": 1,
+          "title": "Producer Id",
+          "type": "string"
+        },
+        "producer_version": {
+          "minLength": 1,
+          "title": "Producer Version",
+          "type": "string"
+        },
+        "input_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Input Ids",
+          "type": "array"
+        },
+        "input_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Hash"
+        },
+        "output_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Output Ids",
+          "type": "array"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        },
+        "executed_at": {
+          "format": "date-time",
+          "title": "Executed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "producer_type",
+        "producer_id",
+        "producer_version",
+        "executed_at"
+      ],
+      "title": "TransformationStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "revision": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "code": {
+      "minLength": 1,
+      "title": "Code",
+      "type": "string"
+    },
+    "title": {
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "category": {
+      "$ref": "#/$defs/FindingCategory"
+    },
+    "severity": {
+      "$ref": "#/$defs/Severity"
+    },
+    "rule_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rule Id"
+    },
+    "rule_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rule Version"
+    },
+    "producer_type": {
+      "$ref": "#/$defs/ProducerType"
+    },
+    "evidence_ids": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "affected_entity_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Affected Entity Ids",
+      "type": "array"
+    },
+    "affected_urls": {
+      "items": {
+        "format": "uri",
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Affected Urls",
+      "type": "array"
+    },
+    "metric_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Metric Ids",
+      "type": "array"
+    },
+    "confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confidence_method": {
+      "$ref": "#/$defs/ConfidenceMethod"
+    },
+    "confidence_basis": {
+      "minLength": 1,
+      "title": "Confidence Basis",
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "run_id": {
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "code",
+    "title",
+    "category",
+    "severity",
+    "producer_type",
+    "evidence_ids",
+    "confidence",
+    "confidence_method",
+    "confidence_basis",
+    "provenance",
+    "run_id",
+    "created_at"
+  ],
+  "title": "Finding",
+  "type": "object"
+}

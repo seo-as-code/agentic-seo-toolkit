@@ -1,0 +1,36 @@
+{
+  "$defs": {
+    "EvidencePolarity": {
+      "enum": [
+        "supports",
+        "contradicts",
+        "neutral"
+      ],
+      "title": "EvidencePolarity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Relation between a claim and a piece of evidence; polarity lives here (ADR-014).",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "evidence_id": {
+      "minLength": 1,
+      "title": "Evidence Id",
+      "type": "string"
+    },
+    "polarity": {
+      "$ref": "#/$defs/EvidencePolarity"
+    }
+  },
+  "required": [
+    "evidence_id",
+    "polarity"
+  ],
+  "title": "EvidenceLink",
+  "type": "object"
+}

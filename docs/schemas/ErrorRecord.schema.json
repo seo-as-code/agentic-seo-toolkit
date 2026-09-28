@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "step": {
+      "minLength": 1,
+      "title": "Step",
+      "type": "string"
+    },
+    "message": {
+      "minLength": 1,
+      "title": "Message",
+      "type": "string"
+    },
+    "recoverable": {
+      "title": "Recoverable",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "step",
+    "message",
+    "recoverable"
+  ],
+  "title": "ErrorRecord",
+  "type": "object"
+}

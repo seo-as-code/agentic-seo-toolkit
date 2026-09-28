@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.import_linter_cache/
+build/
+dist/
+
+# Secrets and local config (docs/DATA_GOVERNANCE.md)
+.env
+config/*.yaml
+!config/project.example.yaml
+*.pickle
+*credentials*.json
+*token*.json
+
+# Data and outputs: never in git
+data/
+output/

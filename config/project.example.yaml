@@ -1,0 +1,37 @@
+# Example project config (spec §17). Copy to config/<project>.yaml (git-ignored).
+# No credentials here: every source is disabled by default.
+project:
+  id: example
+  name: Example Site
+  domain: example.com
+  countries: [esp]
+  languages: [es, en]
+  sector:
+  confidentiality: client_confidential
+
+sources:
+  gsc:            { enabled: false, property: }
+  ga4:            { enabled: false, property_id: }
+  crux:           { enabled: false }
+  screaming_frog: { enabled: false, export_path: }
+  dataforseo:     { enabled: false }
+
+rules:
+  ctr_opportunity:
+    min_impressions: 1000
+    max_ctr: 0.01
+
+ai:
+  provider:
+  model:
+
+storage:
+  path: ./data
+
+reporting:
+  output_path: ./output
+  languages: [es, en]
+
+logging:
+  level: INFO
+  format: json   # json | text

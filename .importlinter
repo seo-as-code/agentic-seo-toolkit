@@ -1,0 +1,109 @@
+[importlinter]
+root_package = agentic_seo
+include_external_packages = True
+# spec §33.1: protocols imports AuditReportView only under TYPE_CHECKING
+exclude_type_checking_imports = True
+# ADR-024: custom contract type to forbid submodules of external namespace packages
+contract_types =
+    forbidden_external_submodules: tools.import_contracts.ForbiddenExternalSubmodulesContract
+
+[importlinter:contract:models-are-leaves]
+name = models imports no other agentic_seo subpackage
+type = forbidden
+source_modules =
+    agentic_seo.models
+forbidden_modules =
+    agentic_seo.settings
+    agentic_seo.logging
+    agentic_seo.protocols
+    agentic_seo.catalog
+    agentic_seo.sources
+    agentic_seo.collectors
+    agentic_seo.normalizers
+    agentic_seo.analyzers
+    agentic_seo.rules
+    agentic_seo.interpreters
+    agentic_seo.agents
+    agentic_seo.workflows
+    agentic_seo.storage
+    agentic_seo.reports
+
+[importlinter:contract:pipeline-layers]
+name = pipeline layers never import a later layer
+type = layers
+containers =
+    agentic_seo
+layers =
+    reports
+    interpreters
+    rules
+    analyzers
+    normalizers
+    collectors
+
+[importlinter:contract:nobody-imports-agents]
+name = nobody imports agents or workflows
+type = forbidden
+source_modules =
+    agentic_seo.settings
+    agentic_seo.logging
+    agentic_seo.protocols
+    agentic_seo.models
+    agentic_seo.catalog
+    agentic_seo.sources
+    agentic_seo.collectors
+    agentic_seo.normalizers
+    agentic_seo.analyzers
+    agentic_seo.rules
+    agentic_seo.interpreters
+    agentic_seo.storage
+    agentic_seo.reports
+forbidden_modules =
+    agentic_seo.agents
+    agentic_seo.workflows
+
+[importlinter:contract:deterministic-layers-no-llm]
+name = collectors, normalizers, analyzers and rules import no LLM library
+type = forbidden
+source_modules =
+    agentic_seo.collectors
+    agentic_seo.normalizers
+    agentic_seo.analyzers
+    agentic_seo.rules
+forbidden_modules =
+    openai
+    anthropic
+    langchain
+    langchain_core
+    langgraph
+    litellm
+    vertexai
+allow_indirect_imports = False
+
+[importlinter:contract:google-sdk-only-in-collectors]
+name = normalizers, analyzers and rules import no Google SDK
+type = forbidden
+source_modules =
+    agentic_seo.normalizers
+    agentic_seo.analyzers
+    agentic_seo.rules
+forbidden_modules =
+    google
+    googleapiclient
+    google_auth_oauthlib
+    vertexai
+
+[importlinter:contract:no-google-genai]
+name = deterministic layers import no Google GenAI or Gemini SDK
+type = forbidden_external_submodules
+source_modules =
+    agentic_seo.collectors
+    agentic_seo.normalizers
+    agentic_seo.analyzers
+    agentic_seo.rules
+forbidden_modules =
+    google.genai
+    google.generativeai
+    google.ai.generativelanguage
+    google.cloud.aiplatform
+    vertexai

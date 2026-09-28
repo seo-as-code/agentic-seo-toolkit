@@ -1,0 +1,13 @@
+{
+  "additionalProperties": false,
+  "description": "Base class for a rule's thresholds. Each rule defines its own subclass (ADR-017).",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "title": "RuleParams",
+  "type": "object"
+}

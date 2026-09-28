@@ -1,0 +1,36 @@
+# Controlled catalogue of finding codes (spec §6). Base of the future rule engine.
+# Phase 0: the vertical-slice code (implemented) + documented examples (not implemented).
+# Adding a code: stable UPPER.SNAKE id, category from FindingCategory, default severity from Severity.
+codes:
+  SEARCH.CTR_BELOW_EXPECTED:
+    title: CTR below expected for a page/query with enough impressions
+    description: >
+      A page/query pair has impressions at or above the configured minimum and a CTR
+      below the configured maximum. Observation only: it does not say why.
+    category: search
+    default_severity: medium
+    implemented: true
+  TECH.NON_INDEXABLE_IN_SITEMAP:
+    title: Non-indexable URL listed in the XML sitemap
+    description: A URL present in the sitemap returns non-200, is noindex or canonicalises elsewhere.
+    category: technical_seo
+    default_severity: medium
+    implemented: false
+  PERF.LCP_POOR:
+    title: Largest Contentful Paint p75 in the "poor" range
+    description: Field data (CrUX) LCP p75 above 4000 ms for the origin or URL.
+    category: performance
+    default_severity: high
+    implemented: false
+  INTL.HREFLANG_MISSING_RETURN:
+    title: hreflang annotation without return link
+    description: Page A declares page B as an alternate, but B does not declare A.
+    category: international
+    default_severity: medium
+    implemented: false
+  GEO.ENTITY_NOT_MENTIONED:
+    title: Entity absent from answer-engine responses for a target prompt
+    description: Across all repetitions of a prompt, the project entity is never mentioned or cited.
+    category: geo
+    default_severity: high
+    implemented: false

@@ -1,0 +1,21 @@
+date,query,page,country,device,search_type,clicks,impressions,ctr,position
+2026-09-01,reformas integrales,https://example.com/servicios/reformas,esp,MOBILE,web,1,300,0.0033,4.2
+2026-09-01,empresa reformas,https://example.com/,esp,MOBILE,web,20,400,0.05,1.8
+2026-09-01,ideas cocina pequeña,https://example.com/blog/guia-cocinas,esp,MOBILE,web,0,50,0.0,18.5
+2026-09-01,reforma baño precio,https://example.com/servicios/banos,esp,MOBILE,web,2,250,0.008,6.7
+2026-09-02,reformas integrales,https://example.com/servicios/reformas,esp,MOBILE,web,1,300,0.0033,4.2
+2026-09-02,empresa reformas,https://example.com/,esp,MOBILE,web,20,400,0.05,1.8
+2026-09-02,ideas cocina pequeña,https://example.com/blog/guia-cocinas,esp,MOBILE,web,0,50,0.0,18.5
+2026-09-02,reforma baño precio,https://example.com/servicios/banos,esp,MOBILE,web,2,250,0.008,6.7
+2026-09-03,reformas integrales,https://example.com/servicios/reformas,esp,MOBILE,web,1,300,0.0033,4.2
+2026-09-03,empresa reformas,https://example.com/,esp,MOBILE,web,20,400,0.05,1.8
+2026-09-03,ideas cocina pequeña,https://example.com/blog/guia-cocinas,esp,MOBILE,web,0,50,0.0,18.5
+2026-09-03,reforma baño precio,https://example.com/servicios/banos,esp,MOBILE,web,2,250,0.008,6.7
+2026-09-04,reformas integrales,https://example.com/servicios/reformas,esp,MOBILE,web,1,300,0.0033,4.2
+2026-09-04,empresa reformas,https://example.com/,esp,MOBILE,web,20,400,0.05,1.8
+2026-09-04,ideas cocina pequeña,https://example.com/blog/guia-cocinas,esp,MOBILE,web,0,50,0.0,18.5
+2026-09-04,reforma baño precio,https://example.com/servicios/banos,esp,MOBILE,web,2,250,0.008,6.7
+2026-09-05,reformas integrales,https://example.com/servicios/reformas,esp,MOBILE,web,1,300,0.0033,4.2
+2026-09-05,empresa reformas,https://example.com/,esp,MOBILE,web,20,400,0.05,1.8
+2026-09-05,ideas cocina pequeña,https://example.com/blog/guia-cocinas,esp,MOBILE,web,0,50,0.0,18.5
+2026-09-05,reforma baño precio,https://example.com/servicios/banos,esp,MOBILE,web,2,250,0.008,6.7

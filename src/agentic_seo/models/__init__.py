@@ -1,0 +1,129 @@
+"""Typed, versioned data contracts (spec §5-§15). This package imports nothing else from agentic_seo."""
+
+from agentic_seo.models.ai_visibility import AIVisibilityObservation, Citation, EntityMention
+from agentic_seo.models.analytics import AnalyticsData
+from agentic_seo.models.base import (
+    SCHEMA_VERSION,
+    AgenticBaseModel,
+    EntityModel,
+    ValueObject,
+    new_id,
+    pin,
+    split_pinned_ref,
+    utc_now,
+)
+from agentic_seo.models.diagnosis import Diagnosis
+from agentic_seo.models.entity import Entity, EntityRelationship
+from agentic_seo.models.experiment import ArmSpec, Experiment, ExperimentResult
+from agentic_seo.models.finding import Finding
+from agentic_seo.models.llm import LLMCall
+from agentic_seo.models.metric import Metric, Period
+from agentic_seo.models.page import Page
+from agentic_seo.models.project import Project
+from agentic_seo.models.provenance import (
+    Evidence,
+    EvidenceLink,
+    Provenance,
+    TransformationStep,
+    compose_provenance,
+)
+from agentic_seo.models.recommendation import Outcome, Recommendation, ValidationPlan
+from agentic_seo.models.report import AuditReport
+from agentic_seo.models.run import Run
+from agentic_seo.models.search import SearchPerformance
+from agentic_seo.models.source import Source
+from agentic_seo.models.state import ErrorRecord, PendingAction, StepRecord, WorkflowState
+from agentic_seo.models.tools import ToolResult, ToolSpec
+
+ENTITY_MODELS: tuple[type[EntityModel], ...] = (
+    Project,
+    Run,
+    Source,
+    Evidence,
+    Metric,
+    Page,
+    SearchPerformance,
+    AnalyticsData,
+    Entity,
+    AIVisibilityObservation,
+    Finding,
+    Diagnosis,
+    Recommendation,
+    LLMCall,
+    Experiment,
+    AuditReport,
+)
+"""Entities per spec §5 (v3.1). Referenced by id, never nested inside another entity."""
+
+VALUE_OBJECT_MODELS: tuple[type[ValueObject], ...] = (
+    Period,
+    Provenance,
+    TransformationStep,
+    ValidationPlan,
+    Outcome,
+    Citation,
+    EntityMention,
+    EntityRelationship,
+    EvidenceLink,
+    ArmSpec,
+    ExperimentResult,
+    StepRecord,
+    PendingAction,
+    ErrorRecord,
+    ToolSpec,
+    ToolResult,
+)
+"""Value objects per spec §5 (v3.1), except ``RuleParams`` which lives in ``agentic_seo.protocols``."""
+
+STATE_MODELS: tuple[type[AgenticBaseModel], ...] = (WorkflowState,)
+
+PUBLIC_MODELS: tuple[type[AgenticBaseModel], ...] = ENTITY_MODELS + VALUE_OBJECT_MODELS + STATE_MODELS
+
+__all__ = [
+    "ENTITY_MODELS",
+    "PUBLIC_MODELS",
+    "SCHEMA_VERSION",
+    "STATE_MODELS",
+    "VALUE_OBJECT_MODELS",
+    "AIVisibilityObservation",
+    "AgenticBaseModel",
+    "AnalyticsData",
+    "ArmSpec",
+    "AuditReport",
+    "Citation",
+    "Diagnosis",
+    "Entity",
+    "EntityMention",
+    "EntityModel",
+    "EntityRelationship",
+    "ErrorRecord",
+    "Evidence",
+    "EvidenceLink",
+    "Experiment",
+    "ExperimentResult",
+    "Finding",
+    "LLMCall",
+    "Metric",
+    "Outcome",
+    "Page",
+    "PendingAction",
+    "Period",
+    "Project",
+    "Provenance",
+    "Recommendation",
+    "Run",
+    "SearchPerformance",
+    "Source",
+    "StepRecord",
+    "ToolResult",
+    "ToolSpec",
+    "TransformationStep",
+    "ValidationPlan",
+    "ValueObject",
+    "WorkflowState",
+    "compose_provenance",
+    "new_id",
+    "pin",
+    "split_pinned_ref",
+    "utc_now",
+]
