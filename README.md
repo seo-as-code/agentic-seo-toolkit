@@ -105,3 +105,11 @@ docs/              ARCHITECTURE, DATA_MODEL, DECISIONS, ROADMAP, REUSE_INVENTORY
 - [docs/REUSE_INVENTORY.md](docs/REUSE_INVENTORY.md): capacidades reutilizables de los proyectos existentes.
 - [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md): confidencialidad, PII y retención.
 - [docs/PHASE0_REPORT.md](docs/PHASE0_REPORT.md): informe de cierre de la Fase 0 (calidad, asuntos abiertos, deuda aceptada).
+
+Fase 1A (diseño de adquisición, cerrada; sin implementar):
+- [docs/PHASE1A_REPORT.md](docs/PHASE1A_REPORT.md): estado final, decisiones aprobadas y aclaraciones pendientes antes de la 1B.1.
+- [docs/COLLECTOR_ARCHITECTURE.md](docs/COLLECTOR_ARCHITECTURE.md): Source / Collection / RawArtifact / Run, provenance, ausencia de datos.
+- [docs/SOURCE_INVENTORY.md](docs/SOURCE_INVENTORY.md) y [docs/SOURCE_CAPABILITY_MATRIX.md](docs/SOURCE_CAPABILITY_MATRIX.md): fuentes, capacidades y prioridades.
+- [docs/SEARCH_INTELLIGENCE.md](docs/SEARCH_INTELLIGENCE.md) y [docs/COMPETITOR_MODEL.md](docs/COMPETITOR_MODEL.md): modelo SERP y de competidores.
+- [docs/REUSE_PLAN.md](docs/REUSE_PLAN.md): reutilización de los repos existentes.
+- [docs/PHASE1A_REVIEW.md](docs/PHASE1A_REVIEW.md): revisión (registro histórico).

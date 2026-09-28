@@ -1,6 +1,10 @@
 # Decisiones de arquitectura (ADR)
 
-Formato: contexto, decisión, consecuencias, alternativas descartadas. Estado de todas: **aceptada (Fase 0, spec v3.1)**.
+Formato: contexto, decisión, consecuencias, alternativas descartadas.
+Estado:
+- ADR-001 a ADR-024: **aceptadas e implementadas** (Fase 0, spec v3.1 + cierre técnico);
+- ADR-025 a ADR-031: **aceptadas, pendientes de implementar** (cierre de la Fase 1A);
+- ADR-032: **diferida**.
 
 ---
 
@@ -116,20 +120,142 @@ Formato: contexto, decisión, consecuencias, alternativas descartadas. Estado de
 
 ---
 
+## Decisiones de la Fase 1A (cierre de arquitectura)
+
+Aprobadas en la revisión de la Fase 1A (`PHASE1A_REVIEW.md`, registro histórico). Son
+**decisiones de diseño**: el código de la Fase 0 **no se ha cambiado** todavía. Se
+implementan a partir de la Fase 1B.1. Correspondencia con los identificadores de la revisión:
+ADR-025 = P01, ADR-026 = P02, ADR-027 = P03, ADR-028 = P04, ADR-029 = P05, ADR-030 = P06,
+ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
+`SEARCH_INTELLIGENCE.md` y `COMPETITOR_MODEL.md`.
+
+### ADR-025 (P01) — Collection separada de Run; Source, Collection y RawArtifact como tres capas
+- **Contexto:**
+  - `Run` mezclaba adquisición y análisis;
+  - la entidad `Source` de la Fase 0 guarda un fichero raw atado a un run, así que el raw no se puede reutilizar entre análisis.
+- **Decisión** (H-1, H-2, H-3, H-7 aprobadas):
+  - **Source** = proveedor o sistema de datos (GSC, Screaming Frog, DataForSEO…). **No se renombra** y **no se usa** como sustituto de RawArtifact;
+  - **Collection** = una adquisición concreta: una fuente × una capability × una configuración, con request, cobertura, intentos y `import_metadata`;
+  - **RawArtifact** = la respuesta, fichero u objeto físico adquirido, con hash. Pertenece conceptualmente a una Collection;
+  - **Run** = ejecución de **análisis**. Consume 1..N collections (`consumed_collection_ids`) y no representa adquisición.
+  - Una collection se puede reutilizar en varios runs.
+- **Alternativas descartadas:**
+  - Collection dentro de Run (1:N), que impide reutilizarla;
+  - request y cobertura dentro de `Source`;
+  - renombrar `Source` a `RawArtifact` (propuesta H-1 original, rechazada en la revisión).
+- **Consecuencias:**
+  - nueva entidad `Collection` + `CollectionStatus`, `AcquisitionOutcome`, `CoverageReport`;
+  - nueva entidad `RawArtifact`;
+  - `Run` gana `consumed_collection_ids`.
+  - **Pendiente para la 1B.1** (aclaraciones C-1 y C-2, `PHASE1A_REPORT.md`): la migración de la entidad `Source` de la Fase 0 (que hoy hace de raw artifact) y la ubicación física del raw.
+- **Compatibilidad con Fase 0:** rompe `Source` y `Run` en la migración de la 1B.1.
+
+### ADR-026 (P02) — Provenance basada en collections (cierra el diseño de OI-003, alternativa A)
+- **Contexto:** `Provenance.run_id` singular no representa objetos que combinan adquisiciones de fuentes y momentos distintos, que es lo normal en GSC, GA4, CrUX, PSI, SF, DataForSEO, JetOctopus, Uberall y GEO.
+- **Decisión:** alternativa **A**. Dos procedencias:
+  - **provenance de adquisición:** Collection → RawArtifact → normalizado. Lleva `collection_ids` y `raw_artifact_ids`; `run_id` opcional;
+  - **provenance de análisis:** Run → Observation, Evidence, Finding, Diagnosis y Recommendation. Lleva `run_id` (obligatorio) y `collection_ids` consumidas.
+  - `Provenance` incorpora `collection_ids: list[str]`.
+  - Ubicación de cada campo por tipo de objeto en `COLLECTOR_ARCHITECTURE.md` §5.1.
+- **Alternativas descartadas:**
+  - B, `run_ids: list` (mantiene la mezcla adquisición/análisis y no registra la cobertura);
+  - C, `DerivedProvenance` (más complejo y duplica provenance en objetos de volumen);
+  - D, re-ingestar raws en cada run (duplica datos y falsea "cuándo se obtuvo").
+- **Consecuencias:** cambian `Provenance`, `compose_provenance` y la comprobación de runs del `ReportAssembler`.
+- **Compatibilidad con Fase 0:** rompe parcialmente (`run_id` pasa a opcional en objetos de adquisición).
+
+### ADR-027 (P03) — Catálogos de sources y capabilities
+- **Contexto:** Source ≠ Capability (relación N:M). Un enum por proveedor o API no escala.
+- **Decisión** (H-6 aprobada):
+  - catálogos versionados en YAML (`catalog/sources.yaml`, `catalog/capabilities.yaml`), como `finding_codes.yaml`;
+  - los tipos en código son **pocos y estables**;
+  - añadir un proveedor = añadir una entrada de catálogo, sin romper el modelo.
+- **Alternativas descartadas:**
+  - entidades persistidas por fuente;
+  - ampliar `SourceType` con cada proveedor.
+- **Consecuencias:** el papel de `SourceType` (clave corta alineada con el catálogo o retirada gradual) se concreta al implementar el catálogo. No se añaden valores al enum en la Fase 1A.
+- **Compatibilidad con Fase 0:** compatible por ahora (el enum no cambia).
+
+### ADR-028 (P04) — Semántica de ausencia y disponibilidad
+- **Contexto:** "0 resultados", "no pudimos obtenerlo" y "la fuente no lo ofrece" producen diagnósticos falsos si se confunden.
+- **Decisión:** tres niveles separados:
+  - `CollectionStatus` (complete, partial, failed, not_attempted);
+  - `AcquisitionOutcome` (ok, ok_empty, rate_limited, auth_failed, timeout, malformed_response…);
+  - `DataAvailability` (`observed`, `zero_value`, `no_data`, `insufficient_data`, `not_available`, `not_applicable`, `not_supported`);
+  - más las **5 reglas de uso** de `COLLECTOR_ARCHITECTURE.md` §6.3, incluida "celda vacía en un export ≠ ausencia".
+- **Alternativas descartadas:**
+  - `None` o 0;
+  - un único enum de estado.
+- **Consecuencias:** toda regla de ausencia consulta la cobertura; los informes distinguen los tres casos.
+- **Compatibilidad con Fase 0:** aditiva en modelos nuevos; afecta a las métricas vía ADR-029.
+
+### ADR-029 (P05) — Observation como abstracción general; Metric se conserva
+- **Contexto:**
+  - `Metric.value: float` no representa observaciones categóricas ni la disponibilidad;
+  - no distingue campo, laboratorio, interpretación de Google, etc.
+- **Decisión** (H-4 aprobada **con precisión**):
+  - `Observation` es la abstracción general de medición u observación, con al menos `measurement_kind`, `value` (`JsonValue | None`), `unit`, `period`/`observed_at`, `availability`, `subject` y `provenance`;
+  - **`Metric` no se elimina.** Se conserva como concepto semántico o especializado (medición numérica con significado y unidad definidos) cuando proceda.
+  - El mecanismo concreto (especialización de `Observation`, vista tipada o catálogo de métricas) se decide al implementar `Observation`, sin eliminación ciega de `Metric`.
+- **Alternativas descartadas:**
+  - sustituir `Metric` por completo (propuesta original, precisada en la revisión);
+  - modelos separados por tipo (`CrawlObservation`, `LogObservation`, `PerformanceObservation`).
+- **Consecuencias:** `measurement_kind` obligatorio; prohibido comparar campo con laboratorio sin declararlo.
+- **Compatibilidad con Fase 0:** a determinar al implementarla (el objetivo es no romper `Metric`).
+
+### ADR-030 (P06) — Modelo SERP
+- **Contexto:** una SERP no se puede reducir a keyword + posición.
+- **Decisión:**
+  - entidades `SearchQuery` (texto normalizado + idioma), `QuerySet` (versionado), `SERP` (instantánea query × contexto × momento) y **`SERPResult`** (término preferido; sustituye a `SERPItem`);
+  - las **SERP features** son tipos canónicos de un catálogo + observaciones derivadas, **no** entidades independientes.
+- **Alternativas descartadas:**
+  - `SERPFeature` como entidad;
+  - SERP como observación plana.
+- **Consecuencias:** se conserva el contexto completo (`SEARCH_INTELLIGENCE.md` §4–§5).
+- **Compatibilidad con Fase 0:** aditiva.
+
+### ADR-031 (P07) — Competidores declarados frente a observados
+- **Contexto:** que un dominio aparezca en una SERP no lo convierte en competidor.
+- **Decisión:**
+  - `DeclaredCompetitor` (afirmación del cliente) frente a `CompetitorCandidate` (observación);
+  - se recogen señales (`appearance_count`, `query_count`, overlap, posiciones, intención, features, dominio, entidad);
+  - **no se fijan umbrales productivos de clasificación**: se validarán con experimentos, gold sets, revisión humana y evidencia suficiente;
+  - nunca clasificación automática; un dominio que aparece una vez nunca es competidor.
+- **Alternativas descartadas:**
+  - modelo único `Competitor`;
+  - clasificación automática.
+- **Consecuencias:** los umbrales de detección son parámetros experimentales sin valores por defecto productivos.
+- **Compatibilidad con Fase 0:** aditiva.
+
+### ADR-032 (P08) — Almacenamiento columnar: **DIFERIDA**
+- **Contexto:** el volumen previsto (GSC, SERPs, crawls) no escala con un JSONL por entidad.
+- **Decisión:** **diferida**.
+  - No se introducen Parquet, DuckDB, pyarrow ni almacenamiento columnar.
+  - Se mantiene JSONL para objetos y revisiones (append-only) y el raw organizado por adquisición.
+  - Se revisará cuando haya volumen real y patrones de acceso que lo justifiquen.
+- **Consecuencias:** riesgo de escala aceptado conscientemente (deuda técnica).
+- **Compatibilidad con Fase 0:** sin cambios.
+
+### Decisiones sin cambio estructural
+- **H-8 — `ProducerType`:** **confirmación**, no cambio. Se mantiene el modelo existente y sus restricciones: `REPORTER` puede producir `AuditReport` pero no `Evidence` (ADR-023).
+
+### Principio de acceso a servicios externos (Fase 1A)
+Las credenciales de DataForSEO, JetOctopus, Uberall y Google Business Profile, y la licencia
+de pago de Screaming Frog, **no son requisito actual**. Todo collector o adapter se diseña
+para **fixture/mock + API real**: primero se valida con fixtures sintéticos, exports
+disponibles o datos de prueba, y las credenciales reales llegan después mediante integration
+tests. Ver `COLLECTOR_ARCHITECTURE.md` §2.
+
+---
+
 ## Asuntos abiertos
 
 | ID | Estado | Resolución |
 |---|---|---|
 | OI-001 | **Cerrado** | ADR-023 |
 | OI-002 | **Cerrado** | ADR-024 |
-| OI-003 | **Abierto** | ver abajo |
+| OI-003 | **Diseño cerrado, implementación pendiente** | ADR-026 (alternativa A); se implementa en la Fase 1B.1 |
 
-### OI-003 — `Provenance.run_id` es singular (abierto a propósito)
-`Provenance.run_id` es obligatorio y singular. Un `AuditReport` puede abarcar varios `run_ids`
-(p. ej. periodo actual y periodo de comparación) y en ese caso su provenance usa el primero.
-Tampoco se puede componer provenance de entradas de runs distintos (`compose_provenance` lo
-rechaza). **Se mantiene sin cambios en la Fase 0.** Queda para el diseño multi-run y
-multi-source de una fase futura (comparaciones entre periodos, informes que combinan GSC + GA4 +
-CrUX de runs distintos, experimentos antes/después). Opciones a evaluar entonces:
-`run_ids: list[str]` en `Provenance`, un tipo de provenance propio para agregados, o pasos
-de "merge" explícitos.
+### OI-003 — `Provenance.run_id` es singular
+Historia: abierto en la Fase 0; analizado en la Fase 1A (`PHASE1A_REVIEW.md` §9); **alternativa
+A aprobada** (ADR-026). El código sigue con `run_id` singular hasta la Fase 1B.1.

@@ -116,3 +116,80 @@ script GSC existente → GscCollector + normalizer → SearchPerformance
 
 Ver `REUSE_INVENTORY.md`. Antes de implementar algo nuevo: buscar, evaluar reutilización,
 decidir adapter/refactor, y solo después escribir código.
+
+## 8. Arquitectura objetivo aprobada en la Fase 1A (no implementada todavía)
+
+> Las secciones 1–7 describen lo **implementado** en la Fase 0. Esta sección describe el
+> **objetivo aprobado** en el cierre de la Fase 1A (ADR-025 a ADR-031; ADR-032 diferida). Se
+> implementa a partir de la Fase 1B.1. Detalle en `COLLECTOR_ARCHITECTURE.md`.
+
+```text
+                           PROJECT
+                              │
+                ┌─────────────┴─────────────┐
+                │                           │
+          ACQUISITION                    ANALYSIS
+                │                           │
+          COLLECTION                      RUN
+                │                           │
+        ┌───────┴───────┐          ┌───────┴────────┐
+        │               │          │                │
+      SOURCE       RAW ARTIFACT  COLLECTIONS      ANALYSIS
+        │                          consumed          │
+        │                                           ▼
+        ▼                                      OBSERVATION
+   CAPABILITY                                       │
+                                                   ▼
+                                                EVIDENCE
+                                                   │
+                                                   ▼
+                                                 FINDING
+                                                   │
+                                                   ▼
+                                                DIAGNOSIS
+                                                   │
+                                                   ▼
+                                             RECOMMENDATION
+                                                   │
+                                                   ▼
+                                           FUTURE AGENT DECISION
+```
+
+| Bloque | Cadena | Qué representa |
+|---|---|---|
+| **ACQUISITION** | Collection → RawArtifact → Normalization | "qué datos adquirimos" |
+| **ANALYSIS** | Run → Observation → Evidence → Finding | "qué análisis ejecutamos sobre esos datos" |
+| **DECISION** | Diagnosis → Recommendation | interpretación y acción propuesta |
+| **FUTURE** | Agent → Workflow → Decision | fuera de alcance (Fase 7) |
+
+**Tres capas que no se mezclan (ADR-025):**
+- **Source** = proveedor o sistema de datos (GSC, Screaming Frog, DataForSEO…). **No se renombra** y **no** es un fichero.
+- **Collection** = una adquisición concreta (fuente × capability × configuración) con cobertura.
+- **RawArtifact** = la respuesta, fichero u objeto físico adquirido, con hash.
+
+**Source → Capability (ADR-027).** Source es el proveedor; Capability es lo que se puede
+obtener o hacer con él. Ejemplo:
+
+```text
+Source: DataForSEO
+Capabilities:
+- SERP (serp.snapshot)
+- keyword data
+- search volume (search.demand)
+- competitor/search intelligence (search.market_estimate)
+```
+
+Una capability puede tener varias fuentes (p. ej. `crawl.page_inventory` ← Screaming Frog,
+JetOctopus, native crawler), así que el sistema no queda acoplado a un único proveedor.
+
+**Observation y Metric (ADR-029):** `Observation` es la abstracción general
+(`measurement_kind`, `value`, `unit`, `period`, `availability`, `provenance`); `Metric` se
+**conserva** como concepto semántico o especializado.
+
+**Provenance (ADR-026):** provenance de adquisición (Collection → RawArtifact → normalizado,
+con `collection_ids` y `run_id` opcional) frente a provenance de análisis (Run → Observation
+→ …, con `run_id` + `collection_ids`). Tabla por tipo de objeto: `COLLECTOR_ARCHITECTURE.md` §5.1.
+
+**Storage:** se mantiene JSONL append-only con revisiones (`id` + `revision`, `get()` /
+`get(revision)`); el almacenamiento columnar está diferido (ADR-032). La ubicación física del
+raw bajo la adquisición está pendiente de confirmar (C-1, `PHASE1A_REPORT.md`).

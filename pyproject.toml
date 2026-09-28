@@ -45,6 +45,9 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 python_version = "3.11"
 mypy_path = "src"
 packages = ["agentic_seo"]
+# Scope (Phase 0): the package, scripts and tools are type-checked; tests are not.
+# Keeps `mypy .` on the same scope as `mypy`. Typing the tests is an open decision.
+exclude = ["^tests/", "^data/", "^output/"]
 plugins = ["pydantic.mypy"]
 warn_unused_ignores = true
 warn_redundant_casts = true
