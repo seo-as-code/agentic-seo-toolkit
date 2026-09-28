@@ -13,8 +13,8 @@ from typing import Any
 
 from agentic_seo.models import (
     Provenance,
+    RawArtifact,
     SearchPerformance,
-    Source,
     TransformationStep,
     compose_provenance,
     new_id,
@@ -33,8 +33,8 @@ class GscCsvNormalizer:
     def __init__(self, ctr_tolerance: float | None = None) -> None:
         self.ctr_tolerance = ctr_tolerance
 
-    def normalize(self, source: Source) -> list[SearchPerformance]:
-        path = file_uri_to_path(source.raw_location)
+    def normalize(self, artifact: RawArtifact) -> list[SearchPerformance]:
+        path = file_uri_to_path(artifact.raw_location)
         with path.open(encoding="utf-8", newline="") as fh:
             reader = csv.DictReader(fh)
             missing = [c for c in REQUIRED_COLUMNS if c not in (reader.fieldnames or [])]
@@ -48,13 +48,14 @@ class GscCsvNormalizer:
             producer_type=ProducerType.NORMALIZER,
             producer_id=self.id,
             producer_version=self.version,
-            input_ids=[source.id],
-            input_hash=source.raw_hash,
+            input_ids=[artifact.id],
+            input_hash=artifact.raw_hash,
             output_ids=ids,
             parameters={"ctr_tolerance": self.ctr_tolerance} if self.ctr_tolerance is not None else {},
             executed_at=utc_now(),
         )
-        provenance: Provenance = compose_provenance([source.provenance], step)
+        # acquisition data: no run_id (ADR-026, ADR-033)
+        provenance: Provenance = compose_provenance([artifact.provenance], step)
         context = {"ctr_tolerance": self.ctr_tolerance} if self.ctr_tolerance is not None else None
 
         records: list[SearchPerformance] = []
@@ -71,7 +72,8 @@ class GscCsvNormalizer:
                 "impressions": int(row["impressions"]),
                 "ctr": float(row["ctr"]),
                 "position": float(row["position"]),
-                "source_id": source.id,
+                "source_id": artifact.source_id,
+                "raw_artifact_id": artifact.id,
                 "provenance": provenance,
             }
             try:

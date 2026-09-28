@@ -10,7 +10,8 @@ from agentic_seo.models.base import EntityModel, LanguageCode, UtcDatetime
 class Page(EntityModel):
     url: AnyHttpUrl
     observed_at: UtcDatetime
-    source_id: str = Field(min_length=1)
+    source_id: str = Field(min_length=1)  # provider (Source.id)
+    raw_artifact_id: str = Field(min_length=1)  # the RawArtifact this snapshot comes from
     canonical: AnyHttpUrl | None = None
     status_code: int | None = Field(default=None, ge=100, le=599)
     title: str | None = None

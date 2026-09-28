@@ -15,6 +15,7 @@ from agentic_seo.models import (
     Period,
     SearchPerformance,
     WorkflowState,
+    compose_provenance,
 )
 from agentic_seo.models.enums import (
     CausalClaimLevel,
@@ -79,7 +80,16 @@ def test_entities_are_immutable():
         (f.project, {"languages": ["spa"]}),  # not ISO 639-1
         (f.run, {"started_at": datetime(2026, 9, 1, 8, 0)}),  # naive datetime
         (f.run, {"status": "completed"}),  # completed without finished_at
-        (f.source, {"raw_hash": "nothex"}),
+        (f.source, {"id": "Not A Slug"}),  # provider ids are catalogue slugs
+        (f.source, {"raw_hash": "a" * 64}),  # raw fields no longer belong to Source
+        (f.raw_artifact, {"raw_hash": "nothex"}),
+        (f.raw_artifact, {"provenance": f.provenance()}),  # raw must not carry a run
+        (f.raw_artifact, {"collection_id": "col_other"}),  # provenance must include its collection
+        (f.search_performance, {"provenance": f.provenance()}),  # acquisition data carries no run
+        (f.analytics, {"provenance": f.provenance()}),
+        (f.metric, {"provenance": f.acquisition_provenance()}),  # analysis object needs a run
+        (f.evidence, {"provenance": f.acquisition_provenance()}),
+        (f.finding, {"run_id": "run_other"}),  # finding run must match its provenance run
         (f.search_performance, {"clicks": 200}),  # clicks > impressions
         (f.search_performance, {"ctr": 1.5}),
         (f.search_performance, {"ctr": 0.5}),  # inconsistent with clicks/impressions
@@ -253,3 +263,20 @@ def test_invalid_rule_params_rejected(params):
 def test_finding_code_is_not_validated_by_the_model():
     # spec §33.6: the catalogue is enforced by rules, not by Finding.
     assert isinstance(f.finding(code="ANY.CODE"), Finding)
+
+
+# -- ADR-026 / ADR-033: acquisition vs analysis provenance ------------------------------
+
+
+def test_compose_acquisition_then_analysis_provenance():
+    acquired = f.acquisition_provenance()
+    analysed = compose_provenance([acquired], f.step(ProducerType.ANALYZER, "step_2"), run_id="run_9")
+    assert analysed.run_id == "run_9"
+    assert analysed.collection_ids == ["col_1"]
+    assert analysed.raw_artifact_ids == ["raw_1"]
+    assert compose_provenance([acquired], f.step(ProducerType.NORMALIZER, "step_3")).run_id is None
+
+
+def test_compose_rejects_mismatched_run():
+    with pytest.raises(ValueError, match="belong to run"):
+        compose_provenance([f.provenance("run_a")], f.step(ProducerType.RULE, "step_4"), run_id="run_b")

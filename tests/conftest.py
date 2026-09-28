@@ -11,11 +11,13 @@ import pytest
 from agentic_seo import __version__
 from agentic_seo.analyzers.search_ctr import SearchCtrAnalyzer
 from agentic_seo.models import (
+    Collection,
     Diagnosis,
     EvidenceLink,
     Metric,
     Period,
     Project,
+    RawArtifact,
     Recommendation,
     Run,
     SearchPerformance,
@@ -56,6 +58,8 @@ class SliceResult:
     project: Project
     run: Run
     source: Source
+    collection: Collection
+    raw_artifact: RawArtifact
     rows: list[SearchPerformance]
     metrics: list[Metric]
     rule_result: RuleResult
@@ -94,12 +98,27 @@ def run_vertical_slice(tmp_path: Path) -> SliceResult:
     )
     repo.put(run)
 
-    # 1. ingest raw (collector step "fixture")
-    source = repo.ingest_file(FIXTURE, run_id=run.id, source_type=SourceType.FIXTURE, name=FIXTURE.name, version="1")
+    # 1. acquisition: provider (Source) -> Collection -> RawArtifact under collections/<id>/raw/
+    source = Source(
+        id="fixture",
+        name="Synthetic fixture (GSC performance CSV format)",
+        source_type=SourceType.FIXTURE,
+    )
     repo.put(source)
+    collection = Collection(
+        id=new_id("col"),
+        project_id=project.id,
+        source_id=source.id,
+        capability_id="search.performance",
+        requested_at=utc_now(),
+        request={"file": FIXTURE.name},
+    )
+    repo.put(collection)
+    raw_artifact = repo.ingest_file(FIXTURE, collection=collection, content_type="text/csv")
+    repo.put(raw_artifact)
 
     # 2. normalize
-    rows = GscCsvNormalizer().normalize(source)
+    rows = GscCsvNormalizer().normalize(raw_artifact)
     for row in rows:
         repo.put(row)
 
@@ -162,7 +181,7 @@ def run_vertical_slice(tmp_path: Path) -> SliceResult:
     state = WorkflowState(
         run_id=run.id,
         project_id=project.id,
-        available_source_ids=[source.id],
+        available_collection_ids=[collection.id],
         completed_steps=[
             StepRecord(step_name=s, status="completed") for s in ("ingest", "normalize", "analyze", "rule")
         ],
@@ -178,6 +197,8 @@ def run_vertical_slice(tmp_path: Path) -> SliceResult:
         project_id=project.id,
         run_ids=[run.id],
         source_ids=[source.id],
+        collection_ids=[collection.id],
+        raw_artifact_ids=[raw_artifact.id],
         evidence_ids=[e.id for e in rule_result.evidence],
         finding_ids=[f.id for f in rule_result.findings],
         diagnosis_ids=[diagnosis.id],
@@ -203,6 +224,8 @@ def run_vertical_slice(tmp_path: Path) -> SliceResult:
         project=project,
         run=run,
         source=source,
+        collection=collection,
+        raw_artifact=raw_artifact,
         rows=rows,
         metrics=metrics,
         rule_result=rule_result,

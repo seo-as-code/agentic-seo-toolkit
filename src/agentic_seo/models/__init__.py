@@ -12,6 +12,7 @@ from agentic_seo.models.base import (
     split_pinned_ref,
     utc_now,
 )
+from agentic_seo.models.collection import Collection
 from agentic_seo.models.diagnosis import Diagnosis
 from agentic_seo.models.entity import Entity, EntityRelationship
 from agentic_seo.models.experiment import ArmSpec, Experiment, ExperimentResult
@@ -27,6 +28,7 @@ from agentic_seo.models.provenance import (
     TransformationStep,
     compose_provenance,
 )
+from agentic_seo.models.raw_artifact import RawArtifact
 from agentic_seo.models.recommendation import Outcome, Recommendation, ValidationPlan
 from agentic_seo.models.report import AuditReport
 from agentic_seo.models.run import Run
@@ -39,6 +41,8 @@ ENTITY_MODELS: tuple[type[EntityModel], ...] = (
     Project,
     Run,
     Source,
+    Collection,
+    RawArtifact,
     Evidence,
     Metric,
     Page,
@@ -91,6 +95,7 @@ __all__ = [
     "ArmSpec",
     "AuditReport",
     "Citation",
+    "Collection",
     "Diagnosis",
     "Entity",
     "EntityMention",
@@ -110,6 +115,7 @@ __all__ = [
     "Period",
     "Project",
     "Provenance",
+    "RawArtifact",
     "Recommendation",
     "Run",
     "SearchPerformance",

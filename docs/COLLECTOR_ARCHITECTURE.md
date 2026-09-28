@@ -2,9 +2,9 @@
 
 > Estado: **diseño aprobado en el cierre de la Fase 1A** (ADR-025 a ADR-031 aceptadas,
 > ADR-032 diferida; ver `DECISIONS.md`). **Nada está implementado todavía**: el código de la
-> Fase 0 no se ha cambiado. La implementación empieza en la Fase 1B.1. El estado de cada
-> propuesta sobre la Fase 0 está en §9; las aclaraciones pendientes antes de la 1B.1, en
-> `PHASE1A_REPORT.md` (C-1, C-2).
+> Fase 0 solo se ha cambiado en lo que exigía ADR-033 (cierre de C-1 y C-2: `Source` como proveedor,
+> `Collection` mínima, `RawArtifact`, raw en `collections/<collection_id>/raw/`). El resto se implementa
+> a partir de la Fase 1B.1. El estado de cada propuesta sobre la Fase 0 está en §9.
 
 Documentos relacionados: `SOURCE_INVENTORY.md` (qué aporta cada fuente),
 `SOURCE_CAPABILITY_MATRIX.md` (matriz), `SEARCH_INTELLIGENCE.md` (SERP),
@@ -20,10 +20,10 @@ SOURCE → COLLECTION → RAW DATA → NORMALIZED DATA → OBSERVATION / MEASURE
 
 | Concepto | Definición | Pregunta que responde | En Fase 0 | Decisión (Fase 1A) |
 |---|---|---|---|---|
-| **Source** | Sistema o proveedor que emite datos (GSC, Screaming Frog, DataForSEO…). **No es un fichero** | ¿quién lo dice? | el *concepto* no existe como tal (`SourceType` es un enum); la *entidad* `Source` de la Fase 0 hace hoy de raw artifact (C-2) | Source = proveedor, descrito en el catálogo de fuentes (§3, ADR-027). No se renombra; no sustituye a RawArtifact (ADR-025) |
+| **Source** | Sistema o proveedor que emite datos (GSC, Screaming Frog, DataForSEO…). **No es un fichero** | ¿quién lo dice? | la entidad `Source` de la Fase 0 hacía de raw artifact | **implementado (ADR-033):** `Source` = entidad persistida del proveedor, con `id` alineado con el catálogo de fuentes (§3, ADR-027). No sustituye a RawArtifact |
 | **Capability** | Tipo de dato que una fuente sabe aportar (`search.performance`, `serp.snapshot`, `crawl.page_inventory`…) | ¿qué tipo de dato es? | no existe | catálogo estático (§3) |
 | **Collection** | Una ejecución concreta de adquisición: una fuente, una capability, un conjunto de parámetros, un resultado de cobertura | ¿qué se pidió, cuándo, con qué parámetros y qué pasó? | no existe; parte está en `Run` y parte en `Source` | nueva entidad `Collection` (§4) |
-| **Raw Data** | Bytes originales (respuesta de API, CSV exportado, HTML) inmutables y con hash | ¿qué respondió exactamente? | entidad `Source` (`raw_location`, `raw_hash`) | nueva entidad **`RawArtifact`**, que pertenece a una Collection (ADR-025). Migración de la entidad `Source` de la Fase 0: pendiente (C-2) |
+| **Raw Data** | Bytes originales (respuesta de API, CSV exportado, HTML) inmutables y con hash | ¿qué respondió exactamente? | entidad `Source` (`raw_location`, `raw_hash`) | **implementado (ADR-033):** entidad **`RawArtifact`** en `collections/<collection_id>/raw/`; los campos físicos de la antigua `Source` pasaron aquí |
 | **Normalized Data** | Representación canónica, determinista a partir del raw | ¿qué significa en nuestro modelo? | `SearchPerformance`, `AnalyticsData`, `Page` | + `SERP`, `SERPResult`, `CrawlResource`… (§8) |
 | **Observation / Measurement** | Hecho observado o calculado sobre un sujeto (URL, query, dominio, entidad) con su **disponibilidad** | ¿qué se observó y con qué fiabilidad? | `Metric` (solo `float`) | `Observation` como abstracción general; **`Metric` se conserva** como concepto especializado (§8.3, ADR-029) |
 | **Evidence** | Puntero a una observación que puede respaldar o contradecir una afirmación | ¿en qué se apoya la afirmación? | `Evidence` | sin cambios de concepto; `observation_id` en lugar de solo `metric_id` |
@@ -122,7 +122,7 @@ gradual) se concreta al implementar el catálogo; en la Fase 1A no se cambia.
 
 - `Run`: ejecución con `project_id`, periodo, `config_snapshot_hash`, `code_version` y estado.
   Está pensado como "recoger + analizar" en un solo paso.
-- `Source` (entidad): en realidad es un **artefacto raw** (`raw_location`, `raw_hash`,
+- *(Estado de la Fase 0, ya migrado por ADR-033)* `Source` (entidad): en realidad era un **artefacto raw** (`raw_location`, `raw_hash`,
   `collected_at`, `run_id`), no el proveedor.
 - `Provenance.run_id`: obligatorio y singular (OI-003).
 
@@ -167,7 +167,11 @@ Project
 - `Provenance` incorpora `collection_ids: list[str]`, y `run_id` es opcional solo en objetos de adquisición (`Collection`, `RawArtifact`, normalizados).
 - Ubicación de cada campo: §5.1. **Se implementa en la Fase 1B.1.**
 
-### 4.4 Collection (modelo aprobado; campos a confirmar al implementar)
+### 4.4 Collection (modelo aprobado)
+
+> **Implementado en ADR-033 (mínimo):** `id`, `revision`, `project_id`, `source_id`, `capability_id`,
+> `requested_at`, `request`, `metadata`. El resto de campos de esta tabla (estado, cobertura, intentos,
+> fingerprint, versiones, `import_metadata`, `raw_artifact_ids`, coste, `duplicate_of`) se añade en la Fase 1B.1.
 
 | Campo | Propósito |
 |---|---|
@@ -228,7 +232,7 @@ Source → Collection → RawArtifact → Normalization → Observation → Evid
 |---|---|---|---|---|---|
 | `Collection` | adquisición | — (es la collection) | **no** | los suyos (`Collection.raw_artifact_ids`) | — (registra request, intentos y cobertura) |
 | `RawArtifact` | adquisición | su collection (`collection_id`) | **no** | — (es el raw) | paso `collector` (o import) |
-| normalizados (`SearchPerformance`, `SERP`, `SERPResult`, `CrawlResource`…) | adquisición | sí (1 normalmente) | **opcional / no** | sí (`provenance.source_ids` hoy; ver C-2) | `collector` + `normalizer` |
+| normalizados (`SearchPerformance`, `AnalyticsData`; futuros `SERP`, `SERPResult`, `CrawlResource`…) | adquisición | sí (1 normalmente) | **no** (validado en el modelo) | sí (`provenance.raw_artifact_ids` + campo `raw_artifact_id`) | `collector` + `normalizer` |
 | `Observation` | análisis | sí (todas las consumidas) | **sí** | heredados | … + `analyzer` |
 | `Evidence` | análisis | sí | **sí** | heredados | … + `rule` / `analyzer` |
 | `Finding` | análisis | sí | **sí** (`Finding.run_id` ya existe) | heredados | … + `rule` |
@@ -348,15 +352,15 @@ provenance, evidencia, storage e informes.
 4. **Ciclo de vida:** revisiones `running → complete | partial | failed`; `duplicate_of`.
 5. **Provenance:** es la raíz de la provenance de todo lo normalizado.
 6. **Evidencia:** la evidencia cita observaciones; la collection aparece en su cadena y en las limitaciones del informe.
-7. **Storage:** `objects/Collection/`; el raw pertenece conceptualmente a la collection (H-3). **Ubicación física: aclaración pendiente C-1** (`PHASE1A_REPORT.md`).
+7. **Storage:** `objects/Collection/`; el raw vive en `collections/<collection_id>/raw/` (ADR-033, implementado).
 8. **Informes:** sección de cobertura por fuente; alimenta `limitations` automáticamente.
 
-### 8.2 `RawArtifact` (entidad nueva, aprobada; ADR-025)
+### 8.2 `RawArtifact` (entidad nueva; ADR-025, implementada en ADR-033)
 1. **Problema:** hace falta representar el fichero u objeto físico adquirido sin confundirlo con el proveedor (Source) ni con la adquisición (Collection).
 2. **Por qué no encaja:**
    - `Source` significa proveedor y **no se renombra** (H-1 aprobada en esta forma);
-   - la entidad `Source` de la Fase 0 hace hoy el papel de raw artifact. Cómo se migra es la aclaración pendiente **C-2** (`PHASE1A_REPORT.md`).
-3. **Relaciones:** `collection_id`, `page_index`, `media_type`, `raw_hash`, `response_hash`, `raw_location`.
+   - la entidad `Source` de la Fase 0 hacía el papel de raw artifact; **ADR-033** movió sus campos físicos a `RawArtifact` y redefinió `Source` como proveedor.
+3. **Relaciones (implementado):** `collection_id`, `source_id` (proveedor), `raw_location`, `raw_hash`, `acquired_at`, `content_type`, `original_name`, `size_bytes`. Pendiente para la 1B.1: `page_index`, `response_hash`.
 4. **Ciclo de vida:** inmutable (revisión 1 siempre).
 5–8. Provenance: paso `collector`. Evidencia: origen de toda la cadena. Storage: raw + objeto JSONL. Informes: no directo.
 
@@ -424,9 +428,9 @@ Ninguna está implementada: se aplican a partir de la Fase 1B.1.
 
 | Id | Propuesta original | Estado | Decisión final |
 |---|---|---|---|
-| H-1 | renombrar la entidad `Source` → `RawArtifact` | **modificada** | **no** se renombra `Source`. Source = proveedor; `RawArtifact` es una entidad nueva; `Collection` es la adquisición (ADR-025). Migración de la entidad `Source` de la Fase 0: C-2 |
+| H-1 | renombrar la entidad `Source` → `RawArtifact` | **modificada** | **no** se renombra `Source`. Source = proveedor; `RawArtifact` es una entidad nueva; `Collection` es la adquisición (ADR-025). Migración de la Fase 0 **hecha en ADR-033** (C-2 cerrado) |
 | H-2 | entidad `Collection` + `CollectionStatus`, `AcquisitionOutcome`, `CoverageReport` | **aprobada** | ADR-025, ADR-028 |
-| H-3 | el raw pertenece a la collection | **aprobada** | ADR-025. Ubicación física: C-1 |
+| H-3 | el raw pertenece a la collection | **aprobada e implementada** | ADR-025; `collections/<collection_id>/raw/` (ADR-033, C-1 cerrado) |
 | H-4 | `Metric` → `Observation` | **aprobada con precisión** | `Observation` generaliza; **`Metric` se conserva** como concepto especializado (ADR-029) |
 | H-5 | `Provenance` + `collection_ids`; `run_id` opcional en adquisición | **aprobada** (alternativa A de OI-003) | ADR-026 |
 | H-6 | ampliar el enum `SourceType` | **aprobada en forma de catálogo** | catálogos de sources y capabilities; tipos pequeños y estables; el enum no se amplía (ADR-027) |
@@ -447,6 +451,7 @@ Ninguna está implementada: se aplican a partir de la Fase 1B.1.
 | ADR-030 | P06 | Modelo SERP (`SearchQuery`, `QuerySet`, `SERP`, `SERPResult`; features como tipos) | aceptada |
 | ADR-031 | P07 | Competidores declarados frente a observados; sin umbrales productivos | aceptada |
 | ADR-032 | P08 | Almacenamiento columnar (Parquet/DuckDB) | **diferida** |
+| ADR-033 | C-1, C-2 | Source = proveedor persistido; raw en `collections/<collection_id>/raw/`; `source_id` = proveedor | aceptada e **implementada** |
 
 ---
 

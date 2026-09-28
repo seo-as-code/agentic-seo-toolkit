@@ -138,11 +138,11 @@
       "title": "Project Id",
       "type": "string"
     },
-    "available_source_ids": {
+    "available_collection_ids": {
       "items": {
         "type": "string"
       },
-      "title": "Available Source Ids",
+      "title": "Available Collection Ids",
       "type": "array"
     },
     "completed_steps": {

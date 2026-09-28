@@ -83,6 +83,8 @@ SPEC_ENTITIES = {
     "Project",
     "Run",
     "Source",
+    "Collection",
+    "RawArtifact",
     "Evidence",
     "Metric",
     "Page",

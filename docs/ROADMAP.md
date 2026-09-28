@@ -39,7 +39,7 @@ Entregables: `SOURCE_INVENTORY.md`, `SOURCE_CAPABILITY_MATRIX.md`, `COLLECTOR_AR
 
 - Decisiones: ADR-025 a ADR-031 aceptadas y ADR-032 (almacenamiento columnar) diferida (`DECISIONS.md`).
 - Sin código de producción, sin conexiones externas.
-- Dos aclaraciones que hay que confirmar antes de implementar la 1B.1 (C-1, C-2 en `PHASE1A_REPORT.md`).
+- Aclaraciones C-1 y C-2 **cerradas** en ADR-033 (Source = proveedor persistido; raw en `collections/<collection_id>/raw/`).
 
 ## Prioridades aprobadas de fuentes (Fase 1B)
 
@@ -60,8 +60,9 @@ Siguiente paso, **único**: **Phase 1B.1 — Collection / RawArtifact / Acquisit
 - transporte fixture/mock;
 - tests de contrato sin red (T-01…T-17).
 
-Antes de empezar, confirmar C-1 (ubicación física del raw) y C-2 (migración de la entidad
-`Source` de la Fase 0). Las fuentes se incorporan después, en el orden de prioridades
+Prerrequisito ya cumplido (ADR-033): `Source` (proveedor), `Collection` mínima, `RawArtifact` y
+raw en `collections/<collection_id>/raw/`. La 1B.1 completa `Collection` (estado, cobertura,
+intentos), `Run.consumed_collection_ids`, los catálogos y el transporte fixture/mock. Las fuentes se incorporan después, en el orden de prioridades
 aprobado; el orden detallado se fijará al cerrar la 1B.1.
 
 OI-001 y OI-002 quedaron cerrados en la Fase 0 (ADR-023, ADR-024). OI-003: diseño cerrado

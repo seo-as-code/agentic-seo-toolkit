@@ -50,6 +50,7 @@
     },
     "Provenance": {
       "additionalProperties": false,
+      "description": "Where an object comes from (ADR-005, ADR-026, ADR-033).\n\n- ``source_ids``: providers (``Source.id``) the object's data comes from.\n- ``collection_ids``: acquisitions (``Collection.id``) involved.\n- ``raw_artifact_ids``: physical artifacts (``RawArtifact.id``) involved.\n- ``run_id``: the analysis run. ``None`` for acquisition objects (RawArtifact and\n  normalized data), which belong to a Collection, not to a Run.",
       "properties": {
         "schema_version": {
           "default": "0.1.0",
@@ -63,10 +64,32 @@
           "title": "Source Ids",
           "type": "array"
         },
+        "collection_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Collection Ids",
+          "type": "array"
+        },
+        "raw_artifact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Raw Artifact Ids",
+          "type": "array"
+        },
         "run_id": {
-          "minLength": 1,
-          "title": "Run Id",
-          "type": "string"
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Id"
         },
         "steps": {
           "items": {
@@ -76,9 +99,6 @@
           "type": "array"
         }
       },
-      "required": [
-        "run_id"
-      ],
       "title": "Provenance",
       "type": "object"
     },

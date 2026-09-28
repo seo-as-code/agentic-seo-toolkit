@@ -36,7 +36,7 @@ class WorkflowState(AgenticBaseModel):
 
     run_id: str = Field(min_length=1)
     project_id: str = Field(min_length=1)
-    available_source_ids: list[str] = Field(default_factory=list)
+    available_collection_ids: list[str] = Field(default_factory=list)
     completed_steps: list[StepRecord] = Field(default_factory=list)
     finding_ids: list[str] = Field(default_factory=list)
     diagnosis_ids: list[str] = Field(default_factory=list)

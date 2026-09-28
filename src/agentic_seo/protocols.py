@@ -12,14 +12,15 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from agentic_seo.models import (
     AgenticBaseModel,
+    Collection,
     Diagnosis,
     EntityModel,
     Evidence,
     Finding,
     Metric,
     Project,
+    RawArtifact,
     Run,
-    Source,
     ValueObject,
 )
 from agentic_seo.models.enums import SourceType
@@ -54,13 +55,15 @@ class RuleResult(BaseModel):
 
 
 class Collector(Protocol):
+    """Performs one acquisition (Collection) and stores its raw artifacts (ADR-025, ADR-033)."""
+
     source_type: SourceType
 
-    def collect(self, project: Project, run: Run) -> Source: ...
+    def collect(self, project: Project, collection: Collection) -> list[RawArtifact]: ...
 
 
 class Normalizer(Protocol[T]):
-    def normalize(self, source: Source) -> list[T]: ...
+    def normalize(self, artifact: RawArtifact) -> list[T]: ...
 
 
 class Analyzer(Protocol):

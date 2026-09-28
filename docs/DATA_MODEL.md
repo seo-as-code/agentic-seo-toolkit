@@ -19,8 +19,10 @@ Todas las fechas son `datetime` con zona horaria, normalizadas a UTC. Las fechas
 | Modelo | Propósito |
 |---|---|
 | `Project` | sitio/cliente auditado; `confidentiality` controla la publicación |
-| `Run` | una ejecución; unidad de reproducibilidad (`config_snapshot_hash`, `code_version`) |
-| `Source` | dato raw de una fuente dentro de un run (`raw_location`, `raw_hash`) |
+| `Run` | una **ejecución de análisis**; unidad de reproducibilidad (`config_snapshot_hash`, `code_version`). No posee raw |
+| `Source` | **proveedor** de datos (quién los proporciona): `id` = slug de catálogo (`gsc`, `screaming_frog`, `dataforseo`…), `name`, `source_type` (ADR-033) |
+| `Collection` | una **adquisición** concreta contra un Source: `source_id`, `capability_id`, `requested_at`, `request`. Contrato mínimo; estado y cobertura en la 1B.1 (ADR-025, ADR-033) |
+| `RawArtifact` | el **artefacto físico** adquirido: `collection_id`, `source_id`, `raw_location`, `raw_hash`, `acquired_at`, `content_type`, `size_bytes`. Vive en `collections/<collection_id>/raw/`; sin run (ADR-033) |
 | `Evidence` | puntero a un dato observado/derivado (`nature`, `origin`, `locator`, `observed_value`) |
 | `Metric` | valor medido con unidad, periodo, dimensiones y provenance |
 | `Page` | snapshot de una URL en un momento dado |
@@ -45,6 +47,31 @@ Todas las fechas son `datetime` con zona horaria, normalizadas a UTC. Las fechas
 **Transitorio de protocolo:** `RuleResult(findings, evidence)`, que no se persiste.
 
 **Modelo de lectura (solo en `reports`):** `AuditReportView`.
+
+## 2.1 Source, Collection, RawArtifact y Run (ADR-025, ADR-033)
+
+> **Source** identifica quién proporciona los datos; **Collection** identifica la adquisición;
+> **RawArtifact** identifica lo que se adquirió; **Run** identifica el análisis que se ejecuta
+> sobre esas adquisiciones.
+
+```text
+Source (proveedor) ─1:N─ Collection (adquisición) ─1:N─ RawArtifact (collections/<collection_id>/raw/)
+                                                              │ normalizer (sin run)
+                                                              ▼
+                                         SearchPerformance / AnalyticsData / Page …  (source_id, raw_artifact_id)
+                                                              │ analyzer (dentro de un Run)
+                                                              ▼
+                                         Metric → Evidence → Finding  (provenance.run_id obligatorio)
+```
+
+**Significado de los identificadores (único en todo el sistema):**
+
+| Campo | Significa | Dónde aparece |
+|---|---|---|
+| `source_id` | **proveedor** (`Source.id`) | `Collection`, `RawArtifact`, `SearchPerformance`, `AnalyticsData`, `Page`, `AIVisibilityObservation`, `Metric`, `Evidence`; `Provenance.source_ids`; `AuditReport.source_ids`; `Entity.source_ids` |
+| `collection_id` | adquisición (`Collection.id`) | `RawArtifact`; `Provenance.collection_ids`; `AuditReport.collection_ids`; `WorkflowState.available_collection_ids` |
+| `raw_artifact_id` | artefacto físico (`RawArtifact.id`) | `SearchPerformance`, `AnalyticsData`, `Page`, `AIVisibilityObservation` (obligatorio); `Evidence` (opcional); `Provenance.raw_artifact_ids`; `AuditReport.raw_artifact_ids` |
+| `run_id` | ejecución de análisis (`Run.id`) | `Provenance.run_id` de objetos de análisis (`Metric`, `Evidence`, `Finding`); `Finding.run_id`; `LLMCall.run_id`; **nunca** en `RawArtifact` ni en normalizados |
 
 ## 3. Cadena Finding → Diagnosis → Recommendation
 
@@ -106,7 +133,12 @@ Validadores:
 | evidencia en contra → `alternative_hypotheses` no vacío | `Diagnosis` |
 | `result` solo si el experimento está `completed` o `inconclusive` | `Experiment` |
 | `finished_at` obligatorio si `Run` está `completed` o `failed` | `Run` |
+| `Source.id` es un slug de catálogo (`^[a-z][a-z0-9_]*$`) | `Source` |
+| `RawArtifact`: provenance sin `run_id` e incluye su `collection_id` | `RawArtifact` |
+| datos de adquisición sin `run_id` en provenance | `SearchPerformance`, `AnalyticsData` |
+| objetos de análisis con `provenance.run_id` obligatorio (`Finding`: igual a `Finding.run_id`) | `Metric`, `Evidence`, `Finding` |
 | `preregistered_at` < `started_at` de los runs de tratamiento | `ReportAssembler` |
 | `Evidence.experiment_id` existe | `ReportAssembler` |
 | `confirmed_cause`: experimento `completed` + evidencia experimental que apoya | `ReportAssembler` |
 | integridad referencial del informe + `content_hash` | `ReportAssembler` |
+| linaje de adquisición: proveedores, collections y raw artifacts citados por los objetos de análisis están en el manifiesto; `RawArtifact.source_id` = el de su collection | `ReportAssembler` |

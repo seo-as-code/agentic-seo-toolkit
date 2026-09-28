@@ -16,6 +16,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from agentic_seo.models import (
+    Collection,
     Diagnosis,
     EntityModel,
     Evidence,
@@ -24,6 +25,7 @@ from agentic_seo.models import (
     Metric,
     Project,
     Provenance,
+    RawArtifact,
     Recommendation,
     Run,
     Source,
@@ -48,6 +50,8 @@ ASSEMBLER_VERSION = "0.1.0"
 MANIFEST_FIELDS: dict[str, type[EntityModel]] = {
     "run_ids": Run,
     "source_ids": Source,
+    "collection_ids": Collection,
+    "raw_artifact_ids": RawArtifact,
     "evidence_ids": Evidence,
     "finding_ids": Finding,
     "diagnosis_ids": Diagnosis,
@@ -81,6 +85,8 @@ class AuditReportView(BaseModel):
     project: Project
     runs: list[Run]
     sources: list[Source]
+    collections: list[Collection]
+    raw_artifacts: list[RawArtifact]
     evidence: list[Evidence]
     findings: list[Finding]
     diagnoses: list[Diagnosis]
@@ -109,6 +115,8 @@ def build_audit_report(
     audience: Literal["technical", "executive"],
     language: str,
     source_ids: Sequence[str] = (),
+    collection_ids: Sequence[str] = (),
+    raw_artifact_ids: Sequence[str] = (),
     evidence_ids: Sequence[str] = (),
     finding_ids: Sequence[str] = (),
     diagnosis_ids: Sequence[str] = (),
@@ -120,6 +128,8 @@ def build_audit_report(
     requested = {
         "run_ids": run_ids,
         "source_ids": source_ids,
+        "collection_ids": collection_ids,
+        "raw_artifact_ids": raw_artifact_ids,
         "evidence_ids": evidence_ids,
         "finding_ids": finding_ids,
         "diagnosis_ids": diagnosis_ids,
@@ -137,7 +147,8 @@ def build_audit_report(
 
     # ADR-023: the manifest's provenance records its own assembly as a `reporter` step
     # whose inputs are the pinned references and whose input_hash is the content_hash.
-    # OI-003 (open): Provenance.run_id is singular; the first run is used.
+    # The report is an analysis-level object: run_id is its primary run; every run it
+    # covers is pinned in `run_ids` (ADR-026).
     report_id = new_id("rpt")
     content_hash = compute_content_hash(resolved)
     generated_at = utc_now()
@@ -152,7 +163,13 @@ def build_audit_report(
         parameters={"audience": audience, "language": language},
         executed_at=generated_at,
     )
-    provenance = Provenance(source_ids=list(dict.fromkeys(source_ids)), run_id=run_ids[0], steps=[assembly])
+    provenance = Provenance(
+        source_ids=list(dict.fromkeys(source_ids)),
+        collection_ids=list(dict.fromkeys(collection_ids)),
+        raw_artifact_ids=list(dict.fromkeys(raw_artifact_ids)),
+        run_id=run_ids[0],
+        steps=[assembly],
+    )
     return AuditReport(
         id=report_id,
         project_id=project.ref,
@@ -164,6 +181,8 @@ def build_audit_report(
         generated_at=generated_at,
         run_ids=pinned["run_ids"],
         source_ids=pinned["source_ids"],
+        collection_ids=pinned["collection_ids"],
+        raw_artifact_ids=pinned["raw_artifact_ids"],
         evidence_ids=pinned["evidence_ids"],
         finding_ids=pinned["finding_ids"],
         diagnosis_ids=pinned["diagnosis_ids"],
@@ -198,6 +217,8 @@ class ReportAssembler:
 
         runs = [o for o in resolved["run_ids"] if isinstance(o, Run)]
         sources = [o for o in resolved["source_ids"] if isinstance(o, Source)]
+        collections = [o for o in resolved["collection_ids"] if isinstance(o, Collection)]
+        raw_artifacts = [o for o in resolved["raw_artifact_ids"] if isinstance(o, RawArtifact)]
         evidence = [o for o in resolved["evidence_ids"] if isinstance(o, Evidence)]
         findings = [o for o in resolved["finding_ids"] if isinstance(o, Finding)]
         diagnoses = [o for o in resolved["diagnosis_ids"] if isinstance(o, Diagnosis)]
@@ -207,6 +228,8 @@ class ReportAssembler:
 
         run_ids = {o.id for o in runs}
         source_ids = {o.id for o in sources}
+        collections_by_id = {o.id: o for o in collections}
+        raw_artifact_ids = {o.id for o in raw_artifacts}
         evidence_by_id = {o.id: o for o in evidence}
         finding_ids = {o.id for o in findings}
         diagnosis_ids = {o.id for o in diagnoses}
@@ -232,16 +255,33 @@ class ReportAssembler:
         for e in evidence:
             missing("metric", f"Evidence {e.id}", [e.metric_id], metric_ids)
             missing("source", f"Evidence {e.id}", [e.source_id], source_ids)
+            missing("raw artifact", f"Evidence {e.id}", [e.raw_artifact_id], raw_artifact_ids)
         for m in metrics:
             missing("source", f"Metric {m.id}", [m.source_id], source_ids)
+        for c in collections:
+            missing("source", f"Collection {c.id}", [c.source_id], source_ids)
+        for raw in raw_artifacts:
+            missing("collection", f"RawArtifact {raw.id}", [raw.collection_id], collections_by_id)
+            owning_collection = collections_by_id.get(raw.collection_id)
+            if owning_collection is not None and owning_collection.source_id != raw.source_id:
+                problems.append(
+                    f"RawArtifact {raw.id} source_id {raw.source_id} differs from "
+                    f"its collection's {owning_collection.source_id}"
+                )
 
-        with_provenance: list[Source | Evidence | Finding | Metric] = [*sources, *evidence, *findings, *metrics]
-        for obj in with_provenance:
+        # Acquisition lineage (ADR-026): every provider, collection and raw artifact an included
+        # analysis object rests on must be included in the manifest.
+        analysis_objects: list[Evidence | Finding | Metric] = [*evidence, *findings, *metrics]
+        for obj in analysis_objects:
+            owner_name = f"{type(obj).__name__} {obj.id}"
+            missing("source", owner_name, obj.provenance.source_ids, source_ids)
+            missing("collection", owner_name, obj.provenance.collection_ids, collections_by_id)
+            missing("raw artifact", owner_name, obj.provenance.raw_artifact_ids, raw_artifact_ids)
             obj_runs = {obj.provenance.run_id}
-            if isinstance(obj, (Finding, Source)):
+            if isinstance(obj, Finding):
                 obj_runs.add(obj.run_id)
             for rid in obj_runs - run_ids:
-                problems.append(f"{type(obj).__name__} {obj.id} belongs to run {rid} not included in the report")
+                problems.append(f"{owner_name} belongs to run {rid} not included in the report")
 
         self._check_deferred(evidence, diagnoses, experiments, evidence_by_id, experiments_by_id, problems)
 
@@ -266,6 +306,8 @@ class ReportAssembler:
             project=project,
             runs=runs,
             sources=sources,
+            collections=collections,
+            raw_artifacts=raw_artifacts,
             evidence=evidence,
             findings=findings,
             diagnoses=diagnoses,

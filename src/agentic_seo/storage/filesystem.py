@@ -1,10 +1,13 @@
-"""Minimal filesystem storage for Phase 0 (spec §19, ADR-009, ADR-019, ADR-022).
+"""Minimal filesystem storage (spec §19, ADR-009, ADR-019, ADR-022, ADR-033).
 
 Layout under ``<storage.path>/<project_id>/``::
 
-    objects/<ModelName>/<id>.jsonl   one line per revision, append-only (all entities)
-    runs/<run_id>/raw/<sha256><ext>  immutable raw inputs
-    runs/<run_id>/state.json         WorkflowState
+    objects/<ModelName>/<id>.jsonl                  one line per revision, append-only (all entities)
+    collections/<collection_id>/raw/<sha256><ext>   immutable raw artifacts of an acquisition
+    runs/<run_id>/state.json                        WorkflowState of an analysis run
+
+Raw data belongs to a Collection (acquisition), never to a Run (analysis): one Collection can
+feed many Runs without duplicating its raw artifacts (ADR-033).
 """
 
 from __future__ import annotations
@@ -19,15 +22,16 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from agentic_seo.models import (
+    Collection,
     EntityModel,
     Provenance,
-    Source,
+    RawArtifact,
     TransformationStep,
     WorkflowState,
     new_id,
     utc_now,
 )
-from agentic_seo.models.enums import ProducerType, SourceType
+from agentic_seo.models.enums import ProducerType
 
 E = TypeVar("E", bound=EntityModel)
 
@@ -123,25 +127,30 @@ class FilesystemRepository:
 
     # -- raw data -----------------------------------------------------------------------
 
+    def collection_raw_dir(self, collection_id: str) -> Path:
+        if any(c in collection_id for c in "/\\:") or collection_id.startswith("."):
+            raise ValueError(f"invalid collection id for a storage path: {collection_id!r}")
+        return self.root / "collections" / collection_id / "raw"
+
     def ingest_file(
         self,
         path: Path,
         *,
-        run_id: str,
-        source_type: SourceType,
-        name: str,
-        version: str,
+        collection: Collection,
+        content_type: str | None = None,
         producer_id: str = FIXTURE_PRODUCER_ID,
         producer_version: str = FIXTURE_PRODUCER_VERSION,
-    ) -> Source:
-        """Copy a file into ``runs/<run_id>/raw/<sha256><ext>`` and describe it as a Source.
+    ) -> RawArtifact:
+        """Copy a file into ``collections/<collection_id>/raw/<sha256><ext>`` as a RawArtifact.
 
-        Records the ingestion as a ``collector`` step (spec §33.5). Does not persist the
-        Source; the caller does ``put`` like for any other entity.
+        Records the acquisition as a ``collector`` step (spec §33.5). The RawArtifact belongs
+        to ``collection`` and carries no run. Does not persist it; the caller does ``put``.
         """
+        if collection.project_id != self.project_id:
+            raise StorageError(f"collection {collection.id} belongs to project {collection.project_id}")
         path = Path(path)
         digest = sha256_file(path)
-        raw_dir = self.root / "runs" / run_id / "raw"
+        raw_dir = self.collection_raw_dir(collection.id)
         raw_dir.mkdir(parents=True, exist_ok=True)
         target = raw_dir / f"{digest}{path.suffix}"
         if not target.exists():
@@ -149,33 +158,40 @@ class FilesystemRepository:
         elif sha256_file(target) != digest:
             raise StorageError(f"raw file {target} exists with different content")
 
-        source_id = new_id("src")
+        raw_id = new_id("raw")
         step = TransformationStep(
             step_id=new_id("step"),
             producer_type=ProducerType.COLLECTOR,
             producer_id=producer_id,
             producer_version=producer_version,
-            input_ids=[],
+            input_ids=[collection.id],
             input_hash=digest,
-            output_ids=[source_id],
+            output_ids=[raw_id],
             parameters={"original_name": path.name},
             executed_at=utc_now(),
         )
-        return Source(
-            id=source_id,
-            type=source_type,
-            name=name,
-            version=version,
-            collected_at=step.executed_at,
-            run_id=run_id,
+        return RawArtifact(
+            id=raw_id,
+            collection_id=collection.id,
+            source_id=collection.source_id,
             raw_location=target.resolve().as_uri(),
             raw_hash=digest,
-            provenance=Provenance(source_ids=[source_id], run_id=run_id, steps=[step]),
+            acquired_at=step.executed_at,
+            content_type=content_type,
+            original_name=path.name,
+            size_bytes=target.stat().st_size,
+            provenance=Provenance(
+                source_ids=[collection.source_id],
+                collection_ids=[collection.id],
+                raw_artifact_ids=[raw_id],
+                run_id=None,
+                steps=[step],
+            ),
         )
 
     @staticmethod
-    def raw_path(source: Source) -> Path:
-        return file_uri_to_path(source.raw_location)
+    def raw_path(artifact: RawArtifact) -> Path:
+        return file_uri_to_path(artifact.raw_location)
 
     # -- workflow state -----------------------------------------------------------------
 

@@ -16,10 +16,10 @@ RAW → NORMALIZED → ANALYSIS → RULES → FINDINGS → LLM INTERPRETATION �
 
 | Capa | Entrada → salida | Prohibido |
 |---|---|---|
-| `sources/` | descriptores de fuentes externas | lógica de extracción |
-| `collectors/` | API/export → raw inmutable + `Source` | transformar, diagnosticar |
-| `normalizers/` | `Source` (raw) → entidades normalizadas (`SearchPerformance`…) | juicios, umbrales |
-| `analyzers/` | entidades normalizadas → `Metric` | emitir findings |
+| `sources/` | descriptores de proveedores (`Source` = quién proporciona los datos) | lógica de extracción |
+| `collectors/` | una `Collection` (adquisición) → `RawArtifact`s inmutables | transformar, diagnosticar |
+| `normalizers/` | `RawArtifact` → entidades normalizadas (`SearchPerformance`…), sin run | juicios, umbrales |
+| `analyzers/` | entidades normalizadas → `Metric` (dentro de un `Run`) | emitir findings |
 | `rules/` | `Metric` + `RuleParams` → `RuleResult(findings, evidence)` | LLM, leer `settings` |
 | `interpreters/` | `Finding` + `Evidence` → `Diagnosis` (borrador) | crear `Evidence` |
 | `agents/` | `WorkflowState` → elegir `ToolSpec` → evaluar `ToolResult` | (Fase 0: vacío) |
@@ -54,9 +54,10 @@ hay ciclo en tiempo de ejecución entre `protocols` y `reports`.
 
 ```text
 tests/fixtures/gsc_sample.csv (sintético, 20 filas)
-  → FilesystemRepository.ingest_file   → Source           [collector "fixture"]
+  → Source "fixture" (proveedor) + Collection (adquisición, capability search.performance)
+  → FilesystemRepository.ingest_file   → RawArtifact en collections/<collection_id>/raw/ [collector "fixture"]
   → GscCsvNormalizer.normalize         → 20 SearchPerformance [normalizer]
-  → SearchCtrAnalyzer.analyze          → 8 Metric         [analyzer]
+  → SearchCtrAnalyzer.analyze(run)     → 8 Metric         [analyzer; primer objeto con run_id]
   → CtrOpportunityRule.evaluate        → 4 Evidence + 2 Finding [rule]
   → Run revisión 2 (status=completed)
   → Diagnosis + Recommendation (a mano, en el test)
@@ -65,24 +66,30 @@ tests/fixtures/gsc_sample.csv (sintético, 20 filas)
   → JsonReporter.render                → <output_path>/<project_id>/<report_id>.json
 ```
 
-## 5. Provenance (ADR-005, ADR-018)
+## 5. Provenance (ADR-005, ADR-018, ADR-026, ADR-033)
 
 La trazabilidad es un **modelo**, no una convención de logs. Cada capa construye el
 `Provenance` de sus salidas como la unión de los `Provenance` de sus entradas más su
 propio `TransformationStep` (`compose_provenance`). En el slice:
 
 ```text
-Source.provenance            = [ingest]
-SearchPerformance.provenance = [ingest, normalize]
-Metric.provenance            = [ingest, normalize, analyze]
-Evidence/Finding.provenance  = [ingest, normalize, analyze, rule]
+RawArtifact.provenance       = [ingest]                          run_id = None (adquisición)
+SearchPerformance.provenance = [ingest, normalize]               run_id = None (adquisición)
+Metric.provenance            = [ingest, normalize, analyze]      run_id = <run> (análisis)
+Evidence/Finding.provenance  = [ingest, normalize, analyze, rule] run_id = <run> (análisis)
 ```
+
+Cada `Provenance` lleva `source_ids` (proveedores), `collection_ids` (adquisiciones),
+`raw_artifact_ids` (artefactos físicos), `run_id` (solo en objetos de análisis) y `steps`.
+**`source_id` significa siempre el proveedor** (`Source.id`); el raw concreto es
+`raw_artifact_id` y la adquisición, `collection_id` (ADR-033). Traza:
+`source_id → collection_id → raw_artifact_id`.
 
 | Pregunta | Dónde se responde |
 |---|---|
-| ¿De dónde salió este dato? | `Evidence.source_id` → `Source.raw_location` + `raw_hash` |
+| ¿De dónde salió este dato? | `provenance.raw_artifact_ids` → `RawArtifact.raw_location` + `raw_hash` → `collection_id` → `Collection.source_id` → `Source` (proveedor) |
 | ¿Qué herramienta lo produjo? | `TransformationStep.producer_id` / `producer_version` |
-| ¿Cuándo se obtuvo? | `Source.collected_at`, `TransformationStep.executed_at` |
+| ¿Cuándo se obtuvo? | `RawArtifact.acquired_at`, `Collection.requested_at`, `TransformationStep.executed_at` |
 | ¿Qué transformación sufrió? | `Provenance.steps` (en orden) |
 | ¿Qué regla lo utilizó? | `Finding.rule_id` / `rule_version`; umbrales en `steps[-1].parameters` |
 | ¿Qué diagnóstico lo utilizó? | `Diagnosis.supporting_finding_ids`, `Diagnosis.evidence` |
@@ -90,15 +97,16 @@ Evidence/Finding.provenance  = [ingest, normalize, analyze, rule]
 
 Los logs (`agentic_seo.logging`) son para depurar. Nunca se reconstruye el lineage parseando logs.
 
-## 6. Estado y almacenamiento (ADR-009, ADR-019, ADR-022)
+## 6. Estado y almacenamiento (ADR-009, ADR-019, ADR-022, ADR-033)
 
 ```text
 <storage.path>/<project_id>/
-├── objects/<ModelName>/<id>.jsonl   una línea por revisión, append-only
-└── runs/<run_id>/
-    ├── raw/<sha256><ext>            inmutable
-    └── state.json                   WorkflowState
+├── objects/<ModelName>/<id>.jsonl          una línea por revisión, append-only
+├── collections/<collection_id>/raw/        RAW de la adquisición: <sha256><ext>, inmutable
+└── runs/<run_id>/state.json                WorkflowState del análisis (sin raw)
 ```
+
+- El raw pertenece a la **Collection**, nunca al Run: una collection alimenta varios runs sin duplicar el raw.
 
 - Las entidades son inmutables. Un cambio de estado crea una **revisión nueva** con el mismo `id`.
 - `put` rechaza revisiones fuera de secuencia; `get` devuelve la última o la pedida.
@@ -117,11 +125,15 @@ script GSC existente → GscCollector + normalizer → SearchPerformance
 Ver `REUSE_INVENTORY.md`. Antes de implementar algo nuevo: buscar, evaluar reutilización,
 decidir adapter/refactor, y solo después escribir código.
 
-## 8. Arquitectura objetivo aprobada en la Fase 1A (no implementada todavía)
+## 8. Arquitectura objetivo aprobada en la Fase 1A (implementación parcial)
 
-> Las secciones 1–7 describen lo **implementado** en la Fase 0. Esta sección describe el
+> Las secciones 1–7 describen lo **implementado** (Fase 0 + ADR-033). Esta sección describe el
 > **objetivo aprobado** en el cierre de la Fase 1A (ADR-025 a ADR-031; ADR-032 diferida). Se
 > implementa a partir de la Fase 1B.1. Detalle en `COLLECTOR_ARCHITECTURE.md`.
+>
+> **Ya implementado (ADR-033):** `Source` como proveedor, `Collection` mínima, `RawArtifact`, raw en
+> `collections/<collection_id>/raw/` y provenance de adquisición frente a análisis. **Pendiente (1B.1):** estado y
+> cobertura de `Collection`, `Run.consumed_collection_ids`, catálogos y collectors.
 
 ```text
                            PROJECT
@@ -192,4 +204,4 @@ con `collection_ids` y `run_id` opcional) frente a provenance de análisis (Run 
 
 **Storage:** se mantiene JSONL append-only con revisiones (`id` + `revision`, `get()` /
 `get(revision)`); el almacenamiento columnar está diferido (ADR-032). La ubicación física del
-raw bajo la adquisición está pendiente de confirmar (C-1, `PHASE1A_REPORT.md`).
+raw es `collections/<collection_id>/raw/` (ADR-033, **implementado**).

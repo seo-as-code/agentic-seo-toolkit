@@ -11,7 +11,11 @@ from agentic_seo.models.metric import Period
 
 
 class Run(EntityModel):
-    """Status transitions create new revisions. Sources point here via ``Source.run_id``."""
+    """An analysis execution (ADR-025). Status transitions create new revisions.
+
+    A Run does not acquire data: acquisitions are Collections, whose RawArtifacts live
+    under ``collections/<collection_id>/raw/``. Consumed collections are declared in 1B.1.
+    """
 
     project_id: str = Field(min_length=1)
     started_at: UtcDatetime

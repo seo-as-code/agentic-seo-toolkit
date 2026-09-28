@@ -295,6 +295,11 @@
       "title": "Source Id",
       "type": "string"
     },
+    "raw_artifact_id": {
+      "minLength": 1,
+      "title": "Raw Artifact Id",
+      "type": "string"
+    },
     "metadata": {
       "additionalProperties": true,
       "title": "Metadata",
@@ -309,7 +314,8 @@
     "repetition_index",
     "repetitions_total",
     "visibility",
-    "source_id"
+    "source_id",
+    "raw_artifact_id"
   ],
   "title": "AIVisibilityObservation",
   "type": "object"

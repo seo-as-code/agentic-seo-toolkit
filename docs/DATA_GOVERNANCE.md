@@ -24,11 +24,11 @@ Alineado con las reglas de confidencialidad de `geo-visibility-toolkit/AGENTS.md
 
 ## Retención del raw (política; no implementada en Fase 0)
 
-- El raw es inmutable y se guarda bajo `runs/<run_id>/raw/` con su `sha256`.
+- El raw es inmutable y se guarda bajo `collections/<collection_id>/raw/` con su `sha256` (ADR-033).
 - Retención propuesta: el raw de proyectos `client_confidential` se conserva mientras dure el
-  contrato + 90 días y después se borra junto con `runs/<run_id>/`. Las entidades derivadas
+  contrato + 90 días y después se borra junto con `collections/<collection_id>/`. Las entidades derivadas
   pueden conservarse anonimizadas.
-- Borrar raw deja `Source.raw_location` sin resolver. El informe sigue siendo verificable por
+- Borrar raw deja `RawArtifact.raw_location` sin resolver. El informe sigue siendo verificable por
   `raw_hash`, pero no se puede recalcular. Esto se documentará en `AuditReport.limitations`
   cuando se implemente.
 - Implementación: fase futura, con ADR propio.

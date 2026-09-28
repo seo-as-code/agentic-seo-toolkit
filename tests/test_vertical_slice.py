@@ -9,13 +9,16 @@ import pytest
 
 import factories as f
 from agentic_seo.models import (
+    Collection,
     Evidence,
     EvidenceLink,
     Experiment,
     Finding,
+    RawArtifact,
     Recommendation,
     Run,
     SearchPerformance,
+    Source,
     WorkflowState,
     new_id,
 )
@@ -28,7 +31,12 @@ from agentic_seo.models.enums import (
     RecommendationStatus,
 )
 from agentic_seo.reports.assembler import ReportAssembler, ReportIntegrityError, build_audit_report
-from agentic_seo.storage.filesystem import FilesystemRepository, NotFoundError, RevisionConflictError
+from agentic_seo.storage.filesystem import (
+    FilesystemRepository,
+    NotFoundError,
+    RevisionConflictError,
+    StorageError,
+)
 
 # -- Test 9: vertical slice end-to-end ------------------------------------------------
 
@@ -50,8 +58,11 @@ def test_slice_persists_everything_in_the_layout(slice_result):
     assert (root / "objects" / "SearchPerformance").is_dir()
     assert len(list((root / "objects" / "Metric").glob("*.jsonl"))) == 8
     assert (root / "objects" / "AuditReport" / f"{slice_result.report.id}.jsonl").is_file()
-    raw = list((root / "runs" / slice_result.run.id / "raw").iterdir())
-    assert [p.name for p in raw] == [f"{slice_result.source.raw_hash}.csv"]
+    raw = list((root / "collections" / slice_result.collection.id / "raw").iterdir())
+    assert [p.name for p in raw] == [f"{slice_result.raw_artifact.raw_hash}.csv"]
+    assert not (root / "runs" / slice_result.run.id / "raw").exists()  # raw never lives under a run
+    for model in (Source, Collection, RawArtifact):
+        assert (root / "objects" / model.__name__).is_dir()
     assert slice_result.repo.load_state(slice_result.run.id) == slice_result.state
     assert isinstance(slice_result.repo.load_state(slice_result.run.id), WorkflowState)
 
@@ -112,6 +123,8 @@ def _build(slice_result, **overrides):
         "project_id": slice_result.project.id,
         "run_ids": [slice_result.run.id],
         "source_ids": [slice_result.source.id],
+        "collection_ids": [slice_result.collection.id],
+        "raw_artifact_ids": [slice_result.raw_artifact.id],
         "evidence_ids": [e.id for e in slice_result.rule_result.evidence],
         "finding_ids": [x.id for x in slice_result.rule_result.findings],
         "diagnosis_ids": [slice_result.diagnosis.id],
@@ -227,7 +240,8 @@ def test_assembler_accepts_confirmed_cause_with_experimental_support(slice_resul
         origin=ProducerType.HUMAN,
         experiment_id=exp.id,
         source_id=slice_result.source.id,
-        provenance=f.provenance(slice_result.run.id),
+        raw_artifact_id=slice_result.raw_artifact.id,
+        provenance=slice_result.metrics[0].provenance,
     )
     slice_result.repo.put(ev)
     dgn = _confirmed_diagnosis(slice_result, exp.id, ev.id)
@@ -247,7 +261,8 @@ def test_assembler_rejects_evidence_pointing_to_unknown_experiment(slice_result)
         nature=EvidenceNature.EXPERIMENTAL,
         experiment_id="exp_missing",
         source_id=slice_result.source.id,
-        provenance=f.provenance(slice_result.run.id),
+        raw_artifact_id=slice_result.raw_artifact.id,
+        provenance=slice_result.metrics[0].provenance,
     )
     slice_result.repo.put(ev)
     report = _build(slice_result, evidence_ids=[*(e.id for e in slice_result.rule_result.evidence), ev.id])
@@ -265,3 +280,37 @@ def test_repository_round_trips_every_entity_type(tmp_path):
     assert repo.revisions(Evidence, "evd_1") == 1
     assert repo.revisions(SearchPerformance, "missing") == 0
     assert repo.get(Experiment, "exp_1").status is ExperimentStatus.DESIGNED
+
+
+# -- ADR-033: raw belongs to a Collection; one Collection feeds several Runs ------------
+
+
+def test_one_collection_feeds_several_runs_without_duplicating_raw(slice_result):
+    from agentic_seo.analyzers.search_ctr import SearchCtrAnalyzer
+
+    repo = slice_result.repo
+    second_run = f.run(id=new_id("run"), project_id=slice_result.project.id)
+    repo.put(second_run)
+    metrics_b = SearchCtrAnalyzer().analyze(slice_result.rows, second_run)
+    assert {m.provenance.run_id for m in metrics_b} == {second_run.id}
+    assert {c for m in metrics_b for c in m.provenance.collection_ids} == {slice_result.collection.id}
+    raw_dir = repo.root / "collections" / slice_result.collection.id / "raw"
+    assert len(list(raw_dir.iterdir())) == 1
+
+
+def test_assembler_fails_when_raw_artifact_missing_from_manifest(slice_result):
+    report = _build(slice_result, raw_artifact_ids=[])
+    with pytest.raises(ReportIntegrityError, match="cites raw artifact"):
+        ReportAssembler(slice_result.repo).assemble(report)
+
+
+def test_assembler_fails_when_collection_missing_from_manifest(slice_result):
+    report = _build(slice_result, collection_ids=[])
+    with pytest.raises(ReportIntegrityError, match="cites collection"):
+        ReportAssembler(slice_result.repo).assemble(report)
+
+
+def test_ingest_rejects_collection_of_another_project(tmp_path):
+    repo = FilesystemRepository(tmp_path, "prj_1")
+    with pytest.raises(StorageError, match="belongs to project"):
+        repo.ingest_file(tmp_path / "x.csv", collection=f.collection(project_id="prj_other"))

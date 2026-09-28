@@ -40,4 +40,6 @@ class Finding(EntityModel):
         if is_rule and not (self.rule_id and self.rule_version):
             raise ValueError("rule_id and rule_version are required when producer_type is 'rule'")
         check_confidence_method(self.confidence_method.value, deterministic_allowed=is_rule)
+        if self.provenance.run_id != self.run_id:
+            raise ValueError("Finding.provenance.run_id must equal Finding.run_id")
         return self

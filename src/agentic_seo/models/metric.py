@@ -30,5 +30,11 @@ class Metric(EntityModel):
     delta_abs: float | None = None
     delta_pct: float | None = None
     dimensions: dict[str, str] = Field(default_factory=dict)
-    source_id: str = Field(min_length=1)
+    source_id: str = Field(min_length=1)  # provider (Source.id); raw artifacts via provenance
     provenance: Provenance
+
+    @model_validator(mode="after")
+    def _check_analysis(self) -> Metric:
+        if self.provenance.run_id is None:
+            raise ValueError("Metric is an analysis object: provenance.run_id is required")
+        return self

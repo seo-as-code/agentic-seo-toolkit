@@ -71,7 +71,7 @@ class CtrOpportunityRule:
                 parameters=params.model_dump(exclude={"schema_version"}),
                 executed_at=utc_now(),
             )
-            provenance = compose_provenance([ctr.provenance, impressions.provenance], step)
+            provenance = compose_provenance([ctr.provenance, impressions.provenance], step, run_id=run.id)
             for ev_id, metric in zip(ev_ids, (ctr, impressions), strict=True):
                 evidence.append(
                     Evidence(

@@ -28,7 +28,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "Status transitions create new revisions. Sources point here via ``Source.run_id``.",
+  "description": "An analysis execution (ADR-025). Status transitions create new revisions.\n\nA Run does not acquire data: acquisitions are Collections, whose RawArtifacts live\nunder ``collections/<collection_id>/raw/``. Consumed collections are declared in 1B.1.",
   "properties": {
     "schema_version": {
       "default": "0.1.0",

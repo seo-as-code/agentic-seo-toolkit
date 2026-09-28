@@ -27,5 +27,5 @@ class Entity(EntityModel):
     identifiers: dict[str, str] = Field(default_factory=dict)
     attributes: dict[str, Any] = Field(default_factory=dict)
     relationships: list[EntityRelationship] = Field(default_factory=list)
-    source_ids: list[str] = Field(default_factory=list)
+    source_ids: list[str] = Field(default_factory=list)  # providers (Source.id)
     provenance: Provenance

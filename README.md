@@ -28,7 +28,7 @@ que sea modular, auditable y reproducible. En esta fase define:
 
 ```text
 RAW DATA (inmutable, sha256)
-   ↓  collectors      obtienen y guardan raw
+   ↓  collectors      una Collection (adquisición) → RawArtifacts en collections/<collection_id>/raw/
 NORMALIZED DATA
    ↓  normalizers     raw → modelos internos (SearchPerformance…)
 ANALYSIS
@@ -45,6 +45,11 @@ REPORTS               AuditReport (manifiesto de refs fijadas) → ReportAssembl
    ↓
 AGENT DECISION        (futuro) agents/workflows coordinarán estas capacidades
 ```
+
+**Source** identifica quién proporciona los datos; **Collection** identifica la adquisición;
+**RawArtifact** identifica lo que se adquirió; **Run** identifica el análisis que se ejecuta sobre
+esas adquisiciones. El raw vive en `data/<project_id>/collections/<collection_id>/raw/` y
+`source_id` significa siempre el proveedor (ADR-033).
 
 Los **agentes** (Fase 7) observarán `WorkflowState`, elegirán herramientas descritas con
 `ToolSpec` y evaluarán `ToolResult`. Solo se introducirán donde superen a un workflow
@@ -87,7 +92,7 @@ src/agentic_seo/
 ├── interpreters/  capa LLM (vacío en Fase 0)
 ├── agents/        (vacío en Fase 0)
 ├── workflows/     (vacío en Fase 0)
-├── storage/       filesystem.py: entidades append-only con revisiones + raw
+├── storage/       filesystem.py: entidades append-only con revisiones + raw por collection
 └── reports/       assembler.py + json_report.py
 tests/             tests de modelos, config, arquitectura, provenance y slice
 scripts/           export_schemas.py

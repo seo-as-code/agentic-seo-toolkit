@@ -29,11 +29,14 @@ class SearchPerformance(EntityModel):
     impressions: int = Field(ge=0)
     ctr: float = Field(ge=0.0, le=1.0)
     position: float = Field(ge=1.0)
-    source_id: str = Field(min_length=1)
+    source_id: str = Field(min_length=1)  # provider (Source.id)
+    raw_artifact_id: str = Field(min_length=1)  # the RawArtifact this row was normalized from
     provenance: Provenance
 
     @model_validator(mode="after")
     def _check_consistency(self, info: ValidationInfo) -> SearchPerformance:
+        if self.provenance.run_id is not None:
+            raise ValueError("SearchPerformance is acquisition data: provenance.run_id must be None")
         if self.date is None and self.period is None:
             raise ValueError("SearchPerformance requires date or period")
         if self.clicks > self.impressions:

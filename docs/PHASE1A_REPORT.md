@@ -1,8 +1,7 @@
 # Informe de cierre de la Fase 1A
 
-**Estado: PHASE 1A CLOSED** (diseño y decisiones). Hay **dos aclaraciones (C-1, C-2) que
-se deben confirmar antes de implementar la Fase 1B.1**. No bloquean el cierre del diseño
-porque no hay código de la 1A que dependa de ellas.
+**Estado: PHASE 1A CLOSED** (diseño y decisiones). Las dos aclaraciones que quedaban (C-1, C-2)
+se **cerraron** después, en ADR-033 (migración previa a la Fase 1B.1; ver §4).
 
 Base: Fase 0 cerrada en `5ac51c9`. La Fase 1A es solo diseño: **ningún modelo, test ni
 código de producción se ha cambiado**, no se ha conectado ninguna API y no se ha modificado
@@ -56,7 +55,13 @@ ningún repositorio existente.
 | E-5 | `SERPItem` → **`SERPResult`** en todos los documentos de diseño (se conserva en `PHASE1A_REVIEW.md` como registro histórico) |
 | E-6 | H-8 presentada como **confirmación**, no como cambio estructural |
 
-## 4. Aclaraciones pendientes antes de la Fase 1B.1 (no resueltas por Claude)
+## 4. Aclaraciones C-1 y C-2 — **CERRADAS (ADR-033)**
+
+Decisión del usuario tras el cierre de la 1A, implementada en el commit posterior a `566ce01`:
+- **C-1:** el raw vive en `data/<project_id>/collections/<collection_id>/raw/`; `runs/<run_id>/` solo guarda el estado del análisis. Opción (a).
+- **C-2:** `Source` es una **entidad persistida del proveedor**. Los campos físicos (`raw_location`, `raw_hash`, `collected_at` → `acquired_at`, `run_id` → `collection_id`) pasaron a `RawArtifact`, y `source_id` significa siempre el proveedor. Opción (b).
+
+Texto original de las aclaraciones (histórico):
 
 ### C-1 — Ubicación física del raw
 Las instrucciones de cierre contienen dos indicaciones que no encajan entre sí:
@@ -119,7 +124,7 @@ No se han creado credenciales ni añadido secretos. Ninguna API externa es depen
 
 ## 8. Deuda técnica
 
-1. **C-1 y C-2** (arriba), a confirmar antes de la 1B.1.
+1. ~~C-1 y C-2~~ → cerradas en ADR-033.
 2. **ADR-032 diferida:** JSONL por entidad no escalará a GSC, SERPs ni crawls grandes (riesgo aceptado).
 3. **Observation frente a Metric:** el mecanismo concreto (especialización, vista o catálogo) se decide al implementarla.
 4. **Papel final de `SourceType`** frente al catálogo de fuentes (ADR-027): por concretar.

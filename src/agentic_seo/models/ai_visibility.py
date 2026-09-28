@@ -46,7 +46,8 @@ class AIVisibilityObservation(EntityModel):
     sentiment: str | None = None
     sentiment_basis: str | None = None
     visibility: Literal["mentioned", "cited", "recommended", "absent"]
-    source_id: str = Field(min_length=1)
+    source_id: str = Field(min_length=1)  # provider (Source.id)
+    raw_artifact_id: str = Field(min_length=1)  # the RawArtifact (response, run log) it comes from
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")

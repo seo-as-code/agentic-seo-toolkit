@@ -4,7 +4,8 @@ Formato: contexto, decisión, consecuencias, alternativas descartadas.
 Estado:
 - ADR-001 a ADR-024: **aceptadas e implementadas** (Fase 0, spec v3.1 + cierre técnico);
 - ADR-025 a ADR-031: **aceptadas, pendientes de implementar** (cierre de la Fase 1A);
-- ADR-032: **diferida**.
+- ADR-032: **diferida**;
+- ADR-033: **aceptada e implementada** (migración previa a la Fase 1B.1).
 
 ---
 
@@ -90,6 +91,7 @@ Estado:
 ### ADR-022 — Layout de storage `objects/` + `runs/<run_id>/raw/` (v3.1)
 - **Decisión:** todas las entidades (incluidas `SearchPerformance` y `AuditReport`) en `objects/<Model>/<id>.jsonl`; raw y `state.json` bajo `runs/<run_id>/`; informe renderizado en `<reporting.output_path>/<project_id>/<report_id>.json`.
 - **Nota de implementación:** el manifiesto `AuditReport` se guarda como cualquier otra entidad en `objects/AuditReport/` (no hay un fichero `audit_report.json` aparte), para no tener dos copias del mismo objeto.
+- **Modificada por ADR-033:** el raw ya no está bajo `runs/<run_id>/raw/`, sino bajo `collections/<collection_id>/raw/`. `runs/<run_id>/` conserva `state.json`.
 
 ### ADR-023 — `ProducerType.REPORTER` y paso explícito de ensamblado del informe (cierre técnico de Fase 0, cierra OI-001)
 - **Contexto:** `AuditReport.provenance` debía registrar cómo se ensambló el informe, pero `ProducerType` no tenía ningún valor para ello y el manifiesto se guardaba con `steps=[]`.
@@ -147,7 +149,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - nueva entidad `Collection` + `CollectionStatus`, `AcquisitionOutcome`, `CoverageReport`;
   - nueva entidad `RawArtifact`;
   - `Run` gana `consumed_collection_ids`.
-  - **Pendiente para la 1B.1** (aclaraciones C-1 y C-2, `PHASE1A_REPORT.md`): la migración de la entidad `Source` de la Fase 0 (que hoy hace de raw artifact) y la ubicación física del raw.
+  - **Pendiente para la 1B.1** (aclaraciones C-1 y C-2, `PHASE1A_REPORT.md`): la migración de la entidad `Source` de la Fase 0 (que hoy hace de raw artifact) y la ubicación física del raw. → **Resuelto en ADR-033.**
 - **Compatibilidad con Fase 0:** rompe `Source` y `Run` en la migración de la 1B.1.
 
 ### ADR-026 (P02) — Provenance basada en collections (cierra el diseño de OI-003, alternativa A)
@@ -235,6 +237,32 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - Se revisará cuando haya volumen real y patrones de acceso que lo justifiquen.
 - **Consecuencias:** riesgo de escala aceptado conscientemente (deuda técnica).
 - **Compatibilidad con Fase 0:** sin cambios.
+
+### ADR-033 — Semántica de Source y ubicación del raw (cierra C-1 y C-2; migración derivada de la Fase 0)
+- **Problema:** al cerrar la Fase 1A aparecieron dos contradicciones entre el diseño aprobado y el código de la Fase 0.
+  - **C-1:** el raw se guardaba en `runs/<run_id>/raw/`, pero ADR-025 establece que el raw pertenece a una Collection y que Run es solo análisis.
+  - **C-2:** la entidad `Source` de la Fase 0 era en realidad un artefacto raw (`raw_location`, `raw_hash`, `collected_at`, `run_id`), mientras ADR-025 fija que Source es el proveedor. `source_id` significaba "fichero raw" en todo el código.
+- **Alternativas consideradas:**
+  - C-1: (a) `collections/<collection_id>/raw/`; (b) mantener `runs/<run_id>/raw/` y referenciar el raw lógicamente desde la collection (**descartada**: solución híbrida, el raw quedaría atado físicamente al primer run que lo usa).
+  - C-2: (a) mover los campos físicos a `RawArtifact` y dejar Source solo como id de catálogo; (b) `Source` como entidad persistida del proveedor (**elegida**); mantener la doble semántica por compatibilidad (**descartada**).
+- **Decisión:**
+  - **C-1:** el raw vive en `data/<project_id>/collections/<collection_id>/raw/<sha256><ext>`. `runs/<run_id>/` contiene solo el estado del análisis (`state.json`). Una collection alimenta varios runs sin duplicar el raw.
+  - **C-2:** `Source` es una **entidad persistida del proveedor** (`id` = slug de catálogo, p. ej. `gsc`, `screaming_frog`, `dataforseo`; `name`; `source_type`; `description`; `metadata`).
+  - Los campos físicos salen de `Source` y pasan a la nueva entidad **`RawArtifact`**: `raw_location`, `raw_hash`, `collected_at` → `acquired_at`, `run_id` → `collection_id`, `type` → pasa al proveedor como `source_type`, `name`/`version` → `original_name` en el raw y `name` en el proveedor, más `content_type` y `size_bytes`.
+  - **`source_id` significa siempre "proveedor"** (`Source.id`) en todo el sistema. Para el raw concreto se usa `raw_artifact_id`; para la adquisición, `collection_id`.
+  - Traza: `source_id` → `collection_id` → `raw_artifact_id`.
+- **Relación con Collection:** una `Collection` (entidad mínima: `id`, `project_id`, `source_id`, `capability_id`, `requested_at`, `request`, `metadata`) agrupa los `RawArtifact` de una adquisición. Estado, cobertura, intentos, fingerprint e `import_metadata` se añaden en la Fase 1B.1.
+- **Relación con RawArtifact:** pertenece a una sola collection (`collection_id`), repite su `source_id`, y su provenance lleva `collection_ids` y `raw_artifact_ids` **sin `run_id`** (validado en el modelo).
+- **Relación con Run:** un Run no posee raw. Los objetos de análisis (`Metric`, `Evidence`, `Finding`) llevan `provenance.run_id` obligatorio más las `collection_ids` y `raw_artifact_ids` que consumen. Los datos normalizados (`SearchPerformance`, `AnalyticsData`) son de adquisición y **no** llevan run (validado en el modelo). `consumed_collection_ids` en `Run` sigue en el alcance de la 1B.1.
+- **Consecuencias:**
+  - `Provenance` gana `collection_ids` y `raw_artifact_ids`, y `run_id` pasa a opcional (implementación parcial de ADR-026, la estrictamente necesaria para esta migración);
+  - `AuditReport` fija `source_ids` (proveedores), `collection_ids` y `raw_artifact_ids`;
+  - el `ReportAssembler` comprueba el linaje de adquisición completo;
+  - los normalizados, `Page` y `AIVisibilityObservation` ganan `raw_artifact_id`; `Evidence` gana `raw_artifact_id` opcional;
+  - `WorkflowState.available_source_ids` → `available_collection_ids`;
+  - `Collector.collect(project, collection) -> list[RawArtifact]`; `Normalizer.normalize(artifact: RawArtifact)`;
+  - `ingest_file(path, *, collection=...) -> RawArtifact`.
+- **Compatibilidad con Fase 0:** **rompe** (nombres y significado de campos, layout de storage, schemas JSON). No hay datos reales que migrar. No se mantiene doble semántica.
 
 ### Decisiones sin cambio estructural
 - **H-8 — `ProducerType`:** **confirmación**, no cambio. Se mantiene el modelo existente y sus restricciones: `REPORTER` puede producir `AuditReport` pero no `Evidence` (ADR-023).

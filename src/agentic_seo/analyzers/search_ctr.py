@@ -69,7 +69,7 @@ class SearchCtrAnalyzer:
                     period=run.period,
                     dimensions=dims,
                     source_id=members[0].source_id,
-                    provenance=compose_provenance([m.provenance for m in members], step),
+                    provenance=compose_provenance([m.provenance for m in members], step, run_id=run.id),
                 )
             )
         return metrics

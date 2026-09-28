@@ -1,4 +1,4 @@
-"""Tests 8 and 8g: provenance through the vertical slice (spec §8, ADR-018)."""
+"""Tests 8 and 8g: provenance through the vertical slice (spec §8, ADR-018, ADR-026, ADR-033)."""
 
 from __future__ import annotations
 
@@ -7,21 +7,43 @@ import hashlib
 import pytest
 
 import factories as f
-from agentic_seo.models import Evidence, Source, compose_provenance
+from agentic_seo.models import Collection, Evidence, RawArtifact, Source, compose_provenance
 from agentic_seo.models.enums import ProducerType
 from agentic_seo.storage.filesystem import FilesystemRepository
 from conftest import FIXTURE
 
 
 def test_finding_traces_back_to_raw_hash(slice_result):
+    """Finding -> Evidence -> RawArtifact -> Collection -> Source (provider)."""
     repo = slice_result.repo
     finding = slice_result.rule_result.findings[0]
     evidence = repo.get(Evidence, finding.evidence_ids[0])
-    source = repo.get(Source, evidence.source_id)
-    raw_bytes = FilesystemRepository.raw_path(source).read_bytes()
-    assert hashlib.sha256(raw_bytes).hexdigest() == source.raw_hash
+    (raw_id,) = evidence.provenance.raw_artifact_ids
+    raw = repo.get(RawArtifact, raw_id)
+    collection = repo.get(Collection, raw.collection_id)
+    source = repo.get(Source, collection.source_id)
+    raw_bytes = FilesystemRepository.raw_path(raw).read_bytes()
+    assert hashlib.sha256(raw_bytes).hexdigest() == raw.raw_hash
     assert raw_bytes == FIXTURE.read_bytes()
-    assert finding.provenance.steps[0].input_hash == source.raw_hash
+    assert finding.provenance.steps[0].input_hash == raw.raw_hash
+    assert evidence.source_id == raw.source_id == collection.source_id == source.id == "fixture"
+    assert evidence.provenance.collection_ids == [collection.id]
+
+
+def test_source_id_means_provider_everywhere(slice_result):
+    provider = slice_result.source.id
+    assert slice_result.collection.source_id == provider
+    assert slice_result.raw_artifact.source_id == provider
+    assert {r.source_id for r in slice_result.rows} == {provider}
+    assert {m.source_id for m in slice_result.metrics} == {provider}
+    assert {e.source_id for e in slice_result.rule_result.evidence} == {provider}
+    assert {r.raw_artifact_id for r in slice_result.rows} == {slice_result.raw_artifact.id}
+
+
+def test_acquisition_objects_carry_no_run(slice_result):
+    assert slice_result.raw_artifact.provenance.run_id is None
+    assert all(r.provenance.run_id is None for r in slice_result.rows)
+    assert all(m.provenance.run_id == slice_result.run.id for m in slice_result.metrics)
 
 
 def test_finding_provenance_contains_all_four_layers_in_order(slice_result):
@@ -32,6 +54,8 @@ def test_finding_provenance_contains_all_four_layers_in_order(slice_result):
     assert producers == ["fixture", "normalizers.gsc_csv", "analyzers.search_ctr", "rules.ctr_opportunity"]
     assert finding.provenance.run_id == slice_result.run.id
     assert finding.provenance.source_ids == [slice_result.source.id]
+    assert finding.provenance.collection_ids == [slice_result.collection.id]
+    assert finding.provenance.raw_artifact_ids == [slice_result.raw_artifact.id]
 
 
 def test_rule_step_records_thresholds_and_inputs(slice_result):
@@ -43,7 +67,7 @@ def test_rule_step_records_thresholds_and_inputs(slice_result):
 
 
 def test_every_layer_output_has_growing_provenance(slice_result):
-    assert len(slice_result.source.provenance.steps) == 1
+    assert len(slice_result.raw_artifact.provenance.steps) == 1
     assert all(len(r.provenance.steps) == 2 for r in slice_result.rows)
     assert all(len(m.provenance.steps) == 3 for m in slice_result.metrics)
     assert all(len(e.provenance.steps) == 4 for e in slice_result.rule_result.evidence)
@@ -77,6 +101,8 @@ def test_report_provenance_records_assembly_step(slice_result):
         report.project_id,
         *report.run_ids,
         *report.source_ids,
+        *report.collection_ids,
+        *report.raw_artifact_ids,
         *report.evidence_ids,
         *report.finding_ids,
         *report.diagnosis_ids,
@@ -86,7 +112,9 @@ def test_report_provenance_records_assembly_step(slice_result):
     ]
     assert sorted(assembly.input_ids) == sorted(pinned)
     assert report.provenance.source_ids == [slice_result.source.id]
-    assert report.provenance.run_id == slice_result.run.id  # OI-003: single run_id kept as is
+    assert report.provenance.collection_ids == [slice_result.collection.id]
+    assert report.provenance.raw_artifact_ids == [slice_result.raw_artifact.id]
+    assert report.provenance.run_id == slice_result.run.id  # primary run; all runs pinned in run_ids
 
 
 def test_reporter_does_not_produce_evidence():

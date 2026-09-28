@@ -11,6 +11,7 @@ from agentic_seo.models import (
     ArmSpec,
     AuditReport,
     Citation,
+    Collection,
     Diagnosis,
     Entity,
     EntityMention,
@@ -29,6 +30,7 @@ from agentic_seo.models import (
     Period,
     Project,
     Provenance,
+    RawArtifact,
     Recommendation,
     Run,
     SearchPerformance,
@@ -58,6 +60,9 @@ T0 = datetime(2026, 9, 1, 8, 0, tzinfo=UTC)
 T1 = datetime(2026, 9, 10, 8, 0, tzinfo=UTC)
 SHA = "a" * 64
 RUN_ID = "run_1"
+SOURCE_ID = "gsc"
+COLLECTION_ID = "col_1"
+RAW_ID = "raw_1"
 
 
 def period() -> Period:
@@ -71,7 +76,21 @@ def step(producer: ProducerType = ProducerType.COLLECTOR, step_id: str = "step_1
 
 
 def provenance(run_id: str = RUN_ID) -> Provenance:
-    return Provenance(source_ids=["src_1"], run_id=run_id, steps=[step()])
+    """Analysis provenance (belongs to a run)."""
+    return Provenance(
+        source_ids=[SOURCE_ID],
+        collection_ids=[COLLECTION_ID],
+        raw_artifact_ids=[RAW_ID],
+        run_id=run_id,
+        steps=[step()],
+    )
+
+
+def acquisition_provenance() -> Provenance:
+    """Acquisition provenance (belongs to a collection, no run)."""
+    return Provenance(
+        source_ids=[SOURCE_ID], collection_ids=[COLLECTION_ID], raw_artifact_ids=[RAW_ID], run_id=None, steps=[step()]
+    )
 
 
 def project(**kw: Any) -> Project:
@@ -91,18 +110,33 @@ def run(**kw: Any) -> Run:
 
 
 def source(**kw: Any) -> Source:
+    base = {"id": SOURCE_ID, "name": "Google Search Console", "source_type": SourceType.GSC}
+    return Source(**{**base, **kw})
+
+
+def collection(**kw: Any) -> Collection:
     base = {
-        "id": "src_1",
-        "type": SourceType.FIXTURE,
-        "name": "fixture",
-        "version": "1",
-        "collected_at": T0,
-        "run_id": RUN_ID,
+        "id": COLLECTION_ID,
+        "project_id": "prj_1",
+        "source_id": SOURCE_ID,
+        "capability_id": "search.performance",
+        "requested_at": T0,
+    }
+    return Collection(**{**base, **kw})
+
+
+def raw_artifact(**kw: Any) -> RawArtifact:
+    base = {
+        "id": RAW_ID,
+        "collection_id": COLLECTION_ID,
+        "source_id": SOURCE_ID,
         "raw_location": "file:///tmp/x.csv",
         "raw_hash": SHA,
-        "provenance": provenance(),
+        "acquired_at": T0,
+        "size_bytes": 10,
+        "provenance": acquisition_provenance(),
     }
-    return Source(**{**base, **kw})
+    return RawArtifact(**{**base, **kw})
 
 
 def evidence(**kw: Any) -> Evidence:
@@ -110,7 +144,8 @@ def evidence(**kw: Any) -> Evidence:
         "id": "evd_1",
         "nature": EvidenceNature.OBSERVATIONAL,
         "origin": ProducerType.COLLECTOR,
-        "source_id": "src_1",
+        "source_id": SOURCE_ID,
+        "raw_artifact_id": RAW_ID,
         "locator": {"row": "2"},
         "observed_value": 0.003,
         "provenance": provenance(),
@@ -125,14 +160,20 @@ def metric(**kw: Any) -> Metric:
         "value": 0.003,
         "unit": "ratio",
         "period": period(),
-        "source_id": "src_1",
+        "source_id": SOURCE_ID,
         "provenance": provenance(),
     }
     return Metric(**{**base, **kw})
 
 
 def page(**kw: Any) -> Page:
-    base = {"id": "pag_1", "url": "https://example.com/", "observed_at": T0, "source_id": "src_1"}
+    base = {
+        "id": "pag_1",
+        "url": "https://example.com/",
+        "observed_at": T0,
+        "source_id": SOURCE_ID,
+        "raw_artifact_id": RAW_ID,
+    }
     return Page(**{**base, **kw})
 
 
@@ -146,8 +187,9 @@ def search_performance(**kw: Any) -> SearchPerformance:
         "impressions": 100,
         "ctr": 0.01,
         "position": 3.0,
-        "source_id": "src_1",
-        "provenance": provenance(),
+        "source_id": SOURCE_ID,
+        "raw_artifact_id": RAW_ID,
+        "provenance": acquisition_provenance(),
     }
     return SearchPerformance(**{**base, **kw})
 
@@ -157,8 +199,9 @@ def analytics(**kw: Any) -> AnalyticsData:
         "id": "ga_1",
         "period": period(),
         "metrics": {"sessions": 10.0},
-        "source_id": "src_1",
-        "provenance": provenance(),
+        "source_id": SOURCE_ID,
+        "raw_artifact_id": RAW_ID,
+        "provenance": acquisition_provenance(),
     }
     return AnalyticsData(**{**base, **kw})
 
@@ -185,7 +228,8 @@ def ai_visibility(**kw: Any) -> AIVisibilityObservation:
         "entities_mentioned": [EntityMention(entity_id="ent_1", position=1)],
         "citations": [Citation(url="https://example.com/", domain="example.com", position=1)],
         "visibility": "cited",
-        "source_id": "src_1",
+        "source_id": SOURCE_ID,
+        "raw_artifact_id": RAW_ID,
     }
     return AIVisibilityObservation(**{**base, **kw})
 
@@ -351,6 +395,8 @@ ENTITY_FACTORIES = {
     Project: project,
     Run: run,
     Source: source,
+    Collection: collection,
+    RawArtifact: raw_artifact,
     Evidence: evidence,
     Metric: metric,
     Page: page,

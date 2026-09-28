@@ -17,7 +17,9 @@ from agentic_seo.models.provenance import Provenance
 class AuditReport(EntityModel):
     project_id: PinnedRef
     run_ids: list[PinnedRef] = Field(min_length=1)
-    source_ids: list[PinnedRef] = Field(default_factory=list)
+    source_ids: list[PinnedRef] = Field(default_factory=list)  # providers (Source)
+    collection_ids: list[PinnedRef] = Field(default_factory=list)  # acquisitions
+    raw_artifact_ids: list[PinnedRef] = Field(default_factory=list)  # physical artifacts
     evidence_ids: list[PinnedRef] = Field(default_factory=list)
     finding_ids: list[PinnedRef] = Field(default_factory=list)
     diagnosis_ids: list[PinnedRef] = Field(default_factory=list)

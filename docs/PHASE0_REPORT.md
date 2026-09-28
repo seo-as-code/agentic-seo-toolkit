@@ -1,5 +1,9 @@
 # Informe de cierre de la Fase 0
 
+> **Nota posterior (ADR-033):** este informe describe la Fase 0 tal como se cerró. Desde ADR-033,
+> `Source` es el **proveedor** (antes era el artefacto raw), el raw es `RawArtifact` y vive en
+> `collections/<collection_id>/raw/` (antes `runs/<run_id>/raw/`). Ver `DECISIONS.md`.
+
 Especificación: `parent-workspace/docs/specs/FASE-0-agentic-seo-toolkit.md` (v3.1) + cierre técnico (ADR-023, ADR-024).
 Estado: **Fase 0 cerrada.** La Fase 1 no se ha iniciado.
 

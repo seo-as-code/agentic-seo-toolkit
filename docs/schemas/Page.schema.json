@@ -33,6 +33,11 @@
       "title": "Source Id",
       "type": "string"
     },
+    "raw_artifact_id": {
+      "minLength": 1,
+      "title": "Raw Artifact Id",
+      "type": "string"
+    },
     "canonical": {
       "anyOf": [
         {
@@ -217,7 +222,8 @@
     "id",
     "url",
     "observed_at",
-    "source_id"
+    "source_id",
+    "raw_artifact_id"
   ],
   "title": "Page",
   "type": "object"
