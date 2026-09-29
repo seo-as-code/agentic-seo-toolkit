@@ -21,7 +21,7 @@ Todas las fechas son `datetime` con zona horaria, normalizadas a UTC. Las fechas
 | `Project` | sitio/cliente auditado; `confidentiality` controla la publicación |
 | `Run` | una **ejecución de análisis**; unidad de reproducibilidad (`config_snapshot_hash`, `code_version`). No posee raw |
 | `Source` | **proveedor** de datos (quién los proporciona): `id` = slug de catálogo (`gsc`, `screaming_frog`, `dataforseo`…), `name`, `source_type` (ADR-033) |
-| `Collection` | una **adquisición** concreta contra un Source: `source_id`, `capability_id`, `requested_at`, `request`. Contrato mínimo; estado y cobertura en la 1B.1 (ADR-025, ADR-033) |
+| `Collection` | una **adquisición** concreta contra un Source: `source_id`, `capability_id`, `requested_at`, `request`, `request_fingerprint`, `status`, `started_at`, `finished_at`, `attempts[]`, `raw_artifact_ids`. Sin `provenance`: es el ancla de la adquisición (ADR-025, ADR-033, ADR-034) |
 | `RawArtifact` | el **artefacto físico** adquirido: `collection_id`, `source_id`, `raw_location`, `raw_hash`, `acquired_at`, `content_type`, `size_bytes`. Vive en `collections/<collection_id>/raw/`; sin run (ADR-033) |
 | `Evidence` | puntero a un dato observado/derivado (`nature`, `origin`, `locator`, `observed_value`) |
 | `Metric` | valor medido con unidad, periodo, dimensiones y provenance |
@@ -48,7 +48,7 @@ Todas las fechas son `datetime` con zona horaria, normalizadas a UTC. Las fechas
 
 **Modelo de lectura (solo en `reports`):** `AuditReportView`.
 
-## 2.1 Source, Collection, RawArtifact y Run (ADR-025, ADR-033)
+## 2.1 Source, Collection, RawArtifact y Run (ADR-025, ADR-033, ADR-034)
 
 > **Source** identifica quién proporciona los datos; **Collection** identifica la adquisición;
 > **RawArtifact** identifica lo que se adquirió; **Run** identifica el análisis que se ejecuta
@@ -63,6 +63,18 @@ Source (proveedor) ─1:N─ Collection (adquisición) ─1:N─ RawArtifact (co
                                                               ▼
                                          Metric → Evidence → Finding  (provenance.run_id obligatorio)
 ```
+
+- **Collection 1 ─ 0..N RawArtifact.** El enlace autoritativo es `RawArtifact.collection_id`;
+  `Collection.raw_artifact_ids` es el listado derivado (coherencia comprobada en storage y en el
+  `ReportAssembler`, no en el modelo).
+- **Ciclo de vida** (`CollectionStatus`): `requested → acquiring → complete | partial | failed`;
+  `requested → not_attempted`. Terminales definitivos. Cada cambio es una revisión.
+- **Intentos** (`CollectionAttempt`: `attempt`, `at`, `outcome`, `message`): los reintentos no crean
+  collections nuevas. `outcome` es un `AcquisitionOutcome` (`ok`, `ok_empty`, `rate_limited`, `timeout`…).
+- **`request_fingerprint`** = sha256 del JSON canónico de `source_id + capability_id + request` (claves
+  ordenadas; sin timestamps ni proyecto). Se calcula al crear la collection y el modelo verifica que
+  coincide. `request` debe ser JSON.
+- **`raw_hash`** = sha256 de los bytes guardados, tal cual (nunca de metadatos).
 
 **Significado de los identificadores (único en todo el sistema):**
 
@@ -87,7 +99,7 @@ Experiment ─< Diagnosis.experiment_ids, Evidence.experiment_id, ValidationPlan
 `SourceType`, `FindingCategory`, `Severity`, `Priority` (p0–p3), `Effort` (xs–xl),
 `ProducerType` (origen; incluye `reporter`, ADR-023), `EvidenceNature` (naturaleza), `EvidencePolarity`,
 `ConfidenceMethod`, `CausalClaimLevel`, `ExperimentDesign`, `ExperimentStatus`,
-`RecommendationStatus`. Son cerradas: ampliarlas requiere un ADR.
+`RecommendationStatus`, `CollectionStatus` y `AcquisitionOutcome` (ADR-028, ADR-034). Son cerradas: ampliarlas requiere un ADR.
 
 - **Idioma:** formato ISO 639-1 (`^[a-z]{2}$`).
 - **País:** texto libre, porque GSC usa códigos alfa-3.
@@ -135,6 +147,11 @@ Validadores:
 | `finished_at` obligatorio si `Run` está `completed` o `failed` | `Run` |
 | `Source.id` es un slug de catálogo (`^[a-z][a-z0-9_]*$`) | `Source` |
 | `RawArtifact`: provenance sin `run_id` e incluye su `collection_id` | `RawArtifact` |
+| `Collection`: `request_fingerprint` coincide con su request; intentos numerados 1..n; `started_at`/`finished_at`/intentos coherentes con `status`; `complete` termina en intento `ok`/`ok_empty`, `failed` no; orden temporal | `Collection` |
+| transición legal entre revisiones; identidad de la adquisición inmutable; intentos y raws solo se añaden | `check_collection_revision` (lo aplica el storage) |
+| revisión 1 = `requested`; proyecto de la collection = el del repositorio; raws listados pertenecen a la collection | `FilesystemRepository.put` |
+| `RawArtifact`: collection existente en el proyecto y `acquiring`; mismo `source_id`; fichero bajo su `raw/` con hash y tamaño correctos; inmutable | `FilesystemRepository.put` |
+| un `RawArtifact` del manifiesto está listado por su collection si esta está en estado terminal | `ReportAssembler` |
 | datos de adquisición sin `run_id` en provenance | `SearchPerformance`, `AnalyticsData` |
 | objetos de análisis con `provenance.run_id` obligatorio (`Finding`: igual a `Finding.run_id`) | `Metric`, `Evidence`, `Finding` |
 | `preregistered_at` < `started_at` de los runs de tratamiento | `ReportAssembler` |

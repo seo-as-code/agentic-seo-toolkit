@@ -101,6 +101,7 @@ SPEC_ENTITIES = {
 }
 SPEC_VALUE_OBJECTS = {
     "Period",
+    "CollectionAttempt",
     "Provenance",
     "TransformationStep",
     "ValidationPlan",

@@ -49,7 +49,9 @@ AGENT DECISION        (futuro) agents/workflows coordinarán estas capacidades
 **Source** identifica quién proporciona los datos; **Collection** identifica la adquisición;
 **RawArtifact** identifica lo que se adquirió; **Run** identifica el análisis que se ejecuta sobre
 esas adquisiciones. El raw vive en `data/<project_id>/collections/<collection_id>/raw/` y
-`source_id` significa siempre el proveedor (ADR-033).
+`source_id` significa siempre el proveedor (ADR-033). Una Collection sigue el ciclo
+`requested → acquiring → complete | partial | failed` (o `not_attempted`), registra sus intentos y su
+`request_fingerprint`, y el storage impide mezclar proyectos (ADR-034).
 
 Los **agentes** (Fase 7) observarán `WorkflowState`, elegirán herramientas descritas con
 `ToolSpec` y evaluarán `ToolResult`. Solo se introducirán donde superen a un workflow
@@ -92,7 +94,7 @@ src/agentic_seo/
 ├── interpreters/  capa LLM (vacío en Fase 0)
 ├── agents/        (vacío en Fase 0)
 ├── workflows/     (vacío en Fase 0)
-├── storage/       filesystem.py: entidades append-only con revisiones + raw por collection
+├── storage/       filesystem.py: entidades append-only, ciclo de vida de Collection, raw por collection
 └── reports/       assembler.py + json_report.py
 tests/             tests de modelos, config, arquitectura, provenance y slice
 scripts/           export_schemas.py
@@ -105,14 +107,14 @@ docs/              ARCHITECTURE, DATA_MODEL, DECISIONS, ROADMAP, REUSE_INVENTORY
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): capas, flujo de datos y provenance.
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md): modelos, taxonomías y semántica de `confidence`.
-- [docs/DECISIONS.md](docs/DECISIONS.md): ADR-001 a ADR-024 y asuntos abiertos (OI-003).
+- [docs/DECISIONS.md](docs/DECISIONS.md): ADR-001 a ADR-034 y asuntos abiertos (OI-003).
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases 0 a 8.
 - [docs/REUSE_INVENTORY.md](docs/REUSE_INVENTORY.md): capacidades reutilizables de los proyectos existentes.
 - [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md): confidencialidad, PII y retención.
 - [docs/PHASE0_REPORT.md](docs/PHASE0_REPORT.md): informe de cierre de la Fase 0 (calidad, asuntos abiertos, deuda aceptada).
 
 Fase 1A (diseño de adquisición, cerrada; sin implementar):
-- [docs/PHASE1A_REPORT.md](docs/PHASE1A_REPORT.md): estado final, decisiones aprobadas y aclaraciones pendientes antes de la 1B.1.
+- [docs/PHASE1A_REPORT.md](docs/PHASE1A_REPORT.md): estado final y decisiones aprobadas de la Fase 1A (C-1/C-2 cerradas en ADR-033; 1B.1 cerrada en ADR-034).
 - [docs/COLLECTOR_ARCHITECTURE.md](docs/COLLECTOR_ARCHITECTURE.md): Source / Collection / RawArtifact / Run, provenance, ausencia de datos.
 - [docs/SOURCE_INVENTORY.md](docs/SOURCE_INVENTORY.md) y [docs/SOURCE_CAPABILITY_MATRIX.md](docs/SOURCE_CAPABILITY_MATRIX.md): fuentes, capacidades y prioridades.
 - [docs/SEARCH_INTELLIGENCE.md](docs/SEARCH_INTELLIGENCE.md) y [docs/COMPETITOR_MODEL.md](docs/COMPETITOR_MODEL.md): modelo SERP y de competidores.

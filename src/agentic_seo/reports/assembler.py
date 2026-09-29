@@ -34,6 +34,7 @@ from agentic_seo.models import (
     split_pinned_ref,
     utc_now,
 )
+from agentic_seo.models.collection import TERMINAL_STATUSES
 from agentic_seo.models.enums import (
     CausalClaimLevel,
     EvidenceNature,
@@ -268,6 +269,13 @@ class ReportAssembler:
                     f"RawArtifact {raw.id} source_id {raw.source_id} differs from "
                     f"its collection's {owning_collection.source_id}"
                 )
+            # ADR-034: a finished collection's raw_artifact_ids is the derived listing of its raws
+            if (
+                owning_collection is not None
+                and owning_collection.status in TERMINAL_STATUSES
+                and raw.id not in owning_collection.raw_artifact_ids
+            ):
+                problems.append(f"RawArtifact {raw.id} is not listed by its collection {owning_collection.id}")
 
         # Acquisition lineage (ADR-026): every provider, collection and raw artifact an included
         # analysis object rests on must be included in the manifest.

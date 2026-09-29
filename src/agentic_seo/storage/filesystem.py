@@ -1,4 +1,4 @@
-"""Minimal filesystem storage (spec §19, ADR-009, ADR-019, ADR-022, ADR-033).
+"""Minimal filesystem storage (spec §19, ADR-009, ADR-019, ADR-022, ADR-033, ADR-034).
 
 Layout under ``<storage.path>/<project_id>/``::
 
@@ -8,15 +8,34 @@ Layout under ``<storage.path>/<project_id>/``::
 
 Raw data belongs to a Collection (acquisition), never to a Run (analysis): one Collection can
 feed many Runs without duplicating its raw artifacts (ADR-033).
+
+Acquisition rules enforced here (ADR-034), because they need other stored objects:
+
+- a repository serves exactly one project: a Collection of another project cannot be stored
+  or read, and a RawArtifact can only be stored under an existing Collection of this project
+  (``RawArtifact → collection_id → Collection.project_id``);
+- a Collection is created ``requested``; each later revision must be a legal lifecycle step
+  (``check_collection_revision``) and the raw artifacts it lists must belong to it;
+- raw bytes are written, and RawArtifacts stored, only while their Collection is ``acquiring``;
+- a RawArtifact is immutable (revision 1 only) and its file must sit under its Collection's
+  ``raw/`` directory with the declared hash and size.
+
+Deduplication (ADR-034): identical bytes inside one Collection share one physical file
+(``<sha256><ext>``) but every acquisition keeps its own RawArtifact. Nothing is merged across
+Collections; ``find_collections_by_fingerprint`` and ``find_raw_artifacts_by_hash`` only
+*recognise* repeated requests and identical content.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
 import shutil
-from collections.abc import Sequence
-from pathlib import Path
+import uuid
+from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path, PurePath
 from typing import TypeVar
 from urllib.parse import urlparse
 from urllib.request import url2pathname
@@ -28,15 +47,18 @@ from agentic_seo.models import (
     RawArtifact,
     TransformationStep,
     WorkflowState,
+    check_collection_revision,
     new_id,
     utc_now,
 )
-from agentic_seo.models.enums import ProducerType
+from agentic_seo.models.enums import CollectionStatus, ProducerType
 
 E = TypeVar("E", bound=EntityModel)
 
 FIXTURE_PRODUCER_ID = "fixture"
 FIXTURE_PRODUCER_VERSION = "0.1.0"
+
+_SUFFIX_RE = re.compile(r"^(\.[A-Za-z0-9_-]{1,16})?$")
 
 
 class StorageError(Exception):
@@ -49,6 +71,22 @@ class NotFoundError(StorageError, KeyError):
 
 class RevisionConflictError(StorageError):
     pass
+
+
+class ProjectIsolationError(StorageError):
+    """An object of another project was written to, or read from, this project's store."""
+
+
+class LifecycleError(StorageError):
+    """A Collection revision or a raw write breaks the acquisition lifecycle (ADR-034)."""
+
+
+class IntegrityError(StorageError):
+    """Raw bytes on disk do not match the RawArtifact's hash, size or location."""
+
+
+def sha256_bytes(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
 
 
 def sha256_file(path: Path) -> str:
@@ -99,6 +137,11 @@ class FilesystemRepository:
             raise RevisionConflictError(
                 f"{type(obj).__name__} {obj.id}: got revision {obj.revision}, expected {expected}"
             )
+        if isinstance(obj, Collection):
+            previous = Collection.model_validate_json(existing[-1]) if existing else None
+            self._check_collection_put(obj, previous)
+        elif isinstance(obj, RawArtifact):
+            self._check_raw_artifact_put(obj)
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as fh:
             fh.write(obj.model_dump_json() + "\n")
@@ -117,6 +160,10 @@ class FilesystemRepository:
         obj = model.model_validate_json(line)
         if revision is not None and obj.revision != revision:
             raise StorageError(f"{model.__name__} {id}: stored line {revision} holds revision {obj.revision}")
+        if isinstance(obj, Collection) and obj.project_id != self.project_id:
+            raise ProjectIsolationError(f"collection {obj.id} belongs to project {obj.project_id}")
+        if isinstance(obj, RawArtifact):
+            self._owned_raw_path(obj)
         return obj
 
     def get_many(self, model: type[E], ids: Sequence[str]) -> list[E]:
@@ -125,12 +172,117 @@ class FilesystemRepository:
     def revisions(self, model: type[EntityModel], id: str) -> int:
         return len(self._read_lines(self._object_path(model, id)))
 
+    def iter_latest(self, model: type[E]) -> Iterator[E]:
+        """Latest revision of every stored entity of ``model``, in id order."""
+        folder = self.root / "objects" / model.__name__
+        if not folder.is_dir():
+            return
+        for path in sorted(folder.glob("*.jsonl")):
+            yield self.get(model, path.stem)
+
+    # -- acquisition checks (ADR-034) ----------------------------------------------------
+
+    def _check_collection_put(self, collection: Collection, previous: Collection | None) -> None:
+        if collection.project_id != self.project_id:
+            raise ProjectIsolationError(f"collection {collection.id} belongs to project {collection.project_id}")
+        if previous is None:
+            if collection.status is not CollectionStatus.REQUESTED:
+                raise LifecycleError(
+                    f"collection {collection.id}: revision 1 must be 'requested', got {collection.status.value!r}"
+                )
+            return
+        try:
+            check_collection_revision(previous, collection)
+        except ValueError as exc:
+            raise LifecycleError(str(exc)) from exc
+        for raw_id in collection.raw_artifact_ids[len(previous.raw_artifact_ids) :]:
+            try:
+                raw = self.get(RawArtifact, raw_id)
+            except NotFoundError as exc:
+                raise LifecycleError(f"collection {collection.id} lists unknown raw artifact {raw_id}") from exc
+            if raw.collection_id != collection.id:
+                raise LifecycleError(
+                    f"collection {collection.id} lists raw artifact {raw_id} of collection {raw.collection_id}"
+                )
+
+    def _acquiring_collection(self, collection_id: str) -> Collection:
+        """The stored Collection, which must belong to this project and be ``acquiring``."""
+        try:
+            stored = self.get(Collection, collection_id)
+        except NotFoundError as exc:
+            raise LifecycleError(f"collection {collection_id} is not stored in project {self.project_id}") from exc
+        if stored.status is not CollectionStatus.ACQUIRING:
+            raise LifecycleError(
+                f"collection {collection_id} is {stored.status.value!r}; raw data is only accepted while 'acquiring'"
+            )
+        return stored
+
+    def _check_raw_artifact_put(self, artifact: RawArtifact) -> None:
+        if artifact.revision != 1:
+            raise LifecycleError(f"RawArtifact {artifact.id} is immutable")
+        collection = self._acquiring_collection(artifact.collection_id)
+        if artifact.source_id != collection.source_id:
+            raise LifecycleError(
+                f"RawArtifact {artifact.id} source_id {artifact.source_id} differs from "
+                f"its collection's {collection.source_id}"
+            )
+        path = self._owned_raw_path(artifact)
+        if not path.is_file():
+            raise IntegrityError(f"raw file for {artifact.id} is missing: {path}")
+        if path.stat().st_size != artifact.size_bytes or sha256_file(path) != artifact.raw_hash:
+            raise IntegrityError(f"raw file for {artifact.id} does not match its hash or size")
+
     # -- raw data -----------------------------------------------------------------------
 
     def collection_raw_dir(self, collection_id: str) -> Path:
         if any(c in collection_id for c in "/\\:") or collection_id.startswith("."):
             raise ValueError(f"invalid collection id for a storage path: {collection_id!r}")
         return self.root / "collections" / collection_id / "raw"
+
+    def _owned_raw_path(self, artifact: RawArtifact) -> Path:
+        """The raw file path, checked to lie under this project's ``collections/<id>/raw/``."""
+        path = file_uri_to_path(artifact.raw_location).resolve()
+        raw_dir = self.collection_raw_dir(artifact.collection_id).resolve()
+        if path.parent != raw_dir:
+            raise ProjectIsolationError(
+                f"RawArtifact {artifact.id} is not stored under collection {artifact.collection_id} "
+                f"of project {self.project_id}"
+            )
+        if not path.name.startswith(artifact.raw_hash):
+            raise IntegrityError(f"RawArtifact {artifact.id}: file name does not carry its hash")
+        return path
+
+    def ingest_bytes(
+        self,
+        content: bytes,
+        *,
+        collection: Collection,
+        original_name: str | None = None,
+        content_type: str | None = None,
+        producer_id: str = FIXTURE_PRODUCER_ID,
+        producer_version: str = FIXTURE_PRODUCER_VERSION,
+    ) -> RawArtifact:
+        """Write ``content`` to ``collections/<collection_id>/raw/<sha256><ext>`` as a RawArtifact.
+
+        ``<ext>`` is the suffix of ``original_name`` (none if not given). Does not persist the
+        RawArtifact; the caller does ``put``.
+        """
+        suffix = self._suffix(original_name)
+        digest = sha256_bytes(content)
+
+        def write(target: Path) -> None:
+            target.write_bytes(content)
+
+        return self._store_raw(
+            collection,
+            digest=digest,
+            suffix=suffix,
+            write=write,
+            original_name=original_name,
+            content_type=content_type,
+            producer_id=producer_id,
+            producer_version=producer_version,
+        )
 
     def ingest_file(
         self,
@@ -146,17 +298,82 @@ class FilesystemRepository:
         Records the acquisition as a ``collector`` step (spec §33.5). The RawArtifact belongs
         to ``collection`` and carries no run. Does not persist it; the caller does ``put``.
         """
-        if collection.project_id != self.project_id:
-            raise StorageError(f"collection {collection.id} belongs to project {collection.project_id}")
         path = Path(path)
+        self._check_collection_project(collection)
+        suffix = self._suffix(path.name)
         digest = sha256_file(path)
-        raw_dir = self.collection_raw_dir(collection.id)
-        raw_dir.mkdir(parents=True, exist_ok=True)
-        target = raw_dir / f"{digest}{path.suffix}"
-        if not target.exists():
+
+        def write(target: Path) -> None:
             shutil.copyfile(path, target)
-        elif sha256_file(target) != digest:
-            raise StorageError(f"raw file {target} exists with different content")
+
+        return self._store_raw(
+            collection,
+            digest=digest,
+            suffix=suffix,
+            write=write,
+            original_name=path.name,
+            content_type=content_type,
+            producer_id=producer_id,
+            producer_version=producer_version,
+        )
+
+    def read_raw_bytes(self, artifact: RawArtifact) -> bytes:
+        """Raw content of ``artifact``, verified against its hash and size."""
+        path = self._owned_raw_path(artifact)
+        if not path.is_file():
+            raise IntegrityError(f"raw file for {artifact.id} is missing: {path}")
+        content = path.read_bytes()
+        if len(content) != artifact.size_bytes or sha256_bytes(content) != artifact.raw_hash:
+            raise IntegrityError(f"raw file for {artifact.id} does not match its hash or size")
+        return content
+
+    @staticmethod
+    def raw_path(artifact: RawArtifact) -> Path:
+        return file_uri_to_path(artifact.raw_location)
+
+    def _check_collection_project(self, collection: Collection) -> None:
+        if collection.project_id != self.project_id:
+            raise ProjectIsolationError(f"collection {collection.id} belongs to project {collection.project_id}")
+
+    @staticmethod
+    def _suffix(original_name: str | None) -> str:
+        if original_name is None:
+            return ""
+        if PurePath(original_name).name != original_name:
+            raise StorageError(f"original_name must be a bare file name, got {original_name!r}")
+        suffix = PurePath(original_name).suffix
+        if not _SUFFIX_RE.match(suffix):
+            raise StorageError(f"unsupported raw file extension {suffix!r}")
+        return suffix
+
+    def _store_raw(
+        self,
+        collection: Collection,
+        *,
+        digest: str,
+        suffix: str,
+        write: Callable[[Path], None],
+        original_name: str | None,
+        content_type: str | None,
+        producer_id: str,
+        producer_version: str,
+    ) -> RawArtifact:
+        self._check_collection_project(collection)
+        stored = self._acquiring_collection(collection.id)
+        raw_dir = self.collection_raw_dir(stored.id)
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        target = raw_dir / f"{digest}{suffix}"
+        if target.exists():
+            # same bytes already acquired in this collection: share the file, keep a new RawArtifact
+            if sha256_file(target) != digest:
+                raise IntegrityError(f"raw file {target} exists with different content")
+        else:
+            tmp = raw_dir / f".tmp_{uuid.uuid4().hex[:16]}"  # short: Windows path length limit
+            write(tmp)
+            if sha256_file(tmp) != digest:
+                tmp.unlink()
+                raise IntegrityError(f"raw content changed while writing {target.name}")
+            os.replace(tmp, target)
 
         raw_id = new_id("raw")
         step = TransformationStep(
@@ -164,34 +381,47 @@ class FilesystemRepository:
             producer_type=ProducerType.COLLECTOR,
             producer_id=producer_id,
             producer_version=producer_version,
-            input_ids=[collection.id],
+            input_ids=[stored.id],
             input_hash=digest,
             output_ids=[raw_id],
-            parameters={"original_name": path.name},
+            parameters={"original_name": original_name} if original_name else {},
             executed_at=utc_now(),
         )
         return RawArtifact(
             id=raw_id,
-            collection_id=collection.id,
-            source_id=collection.source_id,
+            collection_id=stored.id,
+            source_id=stored.source_id,
             raw_location=target.resolve().as_uri(),
             raw_hash=digest,
             acquired_at=step.executed_at,
             content_type=content_type,
-            original_name=path.name,
+            original_name=original_name,
             size_bytes=target.stat().st_size,
             provenance=Provenance(
-                source_ids=[collection.source_id],
-                collection_ids=[collection.id],
+                source_ids=[stored.source_id],
+                collection_ids=[stored.id],
                 raw_artifact_ids=[raw_id],
                 run_id=None,
                 steps=[step],
             ),
         )
 
-    @staticmethod
-    def raw_path(artifact: RawArtifact) -> Path:
-        return file_uri_to_path(artifact.raw_location)
+    # -- recognition, never merging (ADR-034) ---------------------------------------------
+
+    def raw_artifacts_of(self, collection_id: str) -> list[RawArtifact]:
+        """RawArtifacts whose authoritative link ``collection_id`` points to this Collection."""
+        found = [r for r in self.iter_latest(RawArtifact) if r.collection_id == collection_id]
+        return sorted(found, key=lambda r: (r.acquired_at, r.id))
+
+    def find_collections_by_fingerprint(self, request_fingerprint: str) -> list[Collection]:
+        """Collections of this project that made the same request. Recognition only: never merged."""
+        found = [c for c in self.iter_latest(Collection) if c.request_fingerprint == request_fingerprint]
+        return sorted(found, key=lambda c: (c.requested_at, c.id))
+
+    def find_raw_artifacts_by_hash(self, raw_hash: str) -> list[RawArtifact]:
+        """RawArtifacts of this project with identical content. Each keeps its own provenance."""
+        found = [r for r in self.iter_latest(RawArtifact) if r.raw_hash == raw_hash]
+        return sorted(found, key=lambda r: (r.acquired_at, r.id))
 
     # -- workflow state -----------------------------------------------------------------
 

@@ -55,7 +55,9 @@ hay ciclo en tiempo de ejecución entre `protocols` y `reports`.
 ```text
 tests/fixtures/gsc_sample.csv (sintético, 20 filas)
   → Source "fixture" (proveedor) + Collection (adquisición, capability search.performance)
+  → Collection requested → acquiring   (revisiones 1-2)
   → FilesystemRepository.ingest_file   → RawArtifact en collections/<collection_id>/raw/ [collector "fixture"]
+  → intento ok + raw listado → complete (revisiones 3-5)
   → GscCsvNormalizer.normalize         → 20 SearchPerformance [normalizer]
   → SearchCtrAnalyzer.analyze(run)     → 8 Metric         [analyzer; primer objeto con run_id]
   → CtrOpportunityRule.evaluate        → 4 Evidence + 2 Finding [rule]
@@ -89,7 +91,9 @@ Cada `Provenance` lleva `source_ids` (proveedores), `collection_ids` (adquisicio
 |---|---|
 | ¿De dónde salió este dato? | `provenance.raw_artifact_ids` → `RawArtifact.raw_location` + `raw_hash` → `collection_id` → `Collection.source_id` → `Source` (proveedor) |
 | ¿Qué herramienta lo produjo? | `TransformationStep.producer_id` / `producer_version` |
-| ¿Cuándo se obtuvo? | `RawArtifact.acquired_at`, `Collection.requested_at`, `TransformationStep.executed_at` |
+| ¿Cuándo se obtuvo? | `RawArtifact.acquired_at`, `Collection.requested_at` / `started_at` / `finished_at`, `CollectionAttempt.at`, `TransformationStep.executed_at` |
+| ¿Se obtuvo todo? ¿Hubo reintentos? | `Collection.status` + `Collection.attempts[].outcome` (ADR-028, ADR-034) |
+| ¿Se pidió lo mismo antes? | `Collection.request_fingerprint` (reconocimiento, nunca fusión; ADR-034) |
 | ¿Qué transformación sufrió? | `Provenance.steps` (en orden) |
 | ¿Qué regla lo utilizó? | `Finding.rule_id` / `rule_version`; umbrales en `steps[-1].parameters` |
 | ¿Qué diagnóstico lo utilizó? | `Diagnosis.supporting_finding_ids`, `Diagnosis.evidence` |
@@ -97,7 +101,7 @@ Cada `Provenance` lleva `source_ids` (proveedores), `collection_ids` (adquisicio
 
 Los logs (`agentic_seo.logging`) son para depurar. Nunca se reconstruye el lineage parseando logs.
 
-## 6. Estado y almacenamiento (ADR-009, ADR-019, ADR-022, ADR-033)
+## 6. Estado y almacenamiento (ADR-009, ADR-019, ADR-022, ADR-033, ADR-034)
 
 ```text
 <storage.path>/<project_id>/
@@ -106,7 +110,32 @@ Los logs (`agentic_seo.logging`) son para depurar. Nunca se reconstruye el linea
 └── runs/<run_id>/state.json                WorkflowState del análisis (sin raw)
 ```
 
+- **Collection = adquisición; RawArtifact = resultado físico; Run = análisis.**
 - El raw pertenece a la **Collection**, nunca al Run: una collection alimenta varios runs sin duplicar el raw.
+- Nombre físico determinista `<sha256><ext>` (hash de los bytes, extensión del nombre original). La identidad
+  lógica (`RawArtifact.id`) y el nombre físico son conceptos distintos.
+
+**Adquisición (ADR-034), aplicada por `FilesystemRepository`:**
+
+- **Ciclo de vida** de `Collection`: `requested → acquiring → complete | partial | failed`, y
+  `requested → not_attempted`. Cada paso es una revisión nueva; los estados terminales son definitivos.
+  Los reintentos son `attempts[]` dentro de la misma collection. Una respuesta vacía es `complete` con
+  un intento `ok_empty` (no hay estado "empty").
+- **Tres niveles separados:** `CollectionStatus` (la adquisición), `AcquisitionOutcome` (cada intento) y,
+  cuando exista `Observation`, `DataAvailability` (el dato). `DataAvailability` está diferida.
+- **Append-only:** la revisión 1 es `requested`; cada revisión siguiente es una transición legal,
+  no cambia la identidad de la adquisición (`project_id`, `source_id`, `capability_id`, `requested_at`,
+  `request`, `request_fingerprint`) y solo añade intentos y raws.
+- **Raw:** solo se escriben bytes (`ingest_bytes`, `ingest_file`) y se guardan `RawArtifact` mientras la
+  collection está `acquiring`. Un `RawArtifact` es inmutable (solo revisión 1); su fichero debe estar bajo
+  `collections/<collection_id>/raw/` con el hash y el tamaño declarados (`read_raw_bytes` los verifica).
+- **Aislamiento por proyecto:** un repositorio sirve a un solo proyecto. No se puede guardar ni leer una
+  `Collection` de otro proyecto, ni guardar un `RawArtifact` sin su `Collection` en este proyecto
+  (`RawArtifact → collection_id → Collection.project_id`).
+- **Idempotencia = reconocimiento, no fusión:** `find_collections_by_fingerprint` reconoce peticiones
+  repetidas; `find_raw_artifacts_by_hash`, contenido idéntico. Igual hash ≠ misma collection: cada
+  adquisición conserva su collection, su `RawArtifact` y su fichero. Solo dentro de una misma collection
+  los bytes idénticos comparten fichero físico (con `RawArtifact` distintos).
 
 - Las entidades son inmutables. Un cambio de estado crea una **revisión nueva** con el mismo `id`.
 - `put` rechaza revisiones fuera de secuencia; `get` devuelve la última o la pedida.
@@ -131,9 +160,11 @@ decidir adapter/refactor, y solo después escribir código.
 > **objetivo aprobado** en el cierre de la Fase 1A (ADR-025 a ADR-031; ADR-032 diferida). Se
 > implementa a partir de la Fase 1B.1. Detalle en `COLLECTOR_ARCHITECTURE.md`.
 >
-> **Ya implementado (ADR-033):** `Source` como proveedor, `Collection` mínima, `RawArtifact`, raw en
-> `collections/<collection_id>/raw/` y provenance de adquisición frente a análisis. **Pendiente (1B.1):** estado y
-> cobertura de `Collection`, `Run.consumed_collection_ids`, catálogos y collectors.
+> **Ya implementado (ADR-033, ADR-034):** `Source` como proveedor, `Collection` con ciclo de vida, intentos,
+> `request_fingerprint` y `raw_artifact_ids`, `RawArtifact`, raw en `collections/<collection_id>/raw/`,
+> aislamiento por proyecto y provenance de adquisición frente a análisis. **Pendiente:** cobertura
+> (`CoverageReport`), `DataAvailability`, `duplicate_of`, `Run.consumed_collection_ids`, catálogos (1B.4) y
+> collectors (1B.2 en adelante).
 
 ```text
                            PROJECT

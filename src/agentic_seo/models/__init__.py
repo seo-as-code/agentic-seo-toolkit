@@ -12,7 +12,12 @@ from agentic_seo.models.base import (
     split_pinned_ref,
     utc_now,
 )
-from agentic_seo.models.collection import Collection
+from agentic_seo.models.collection import (
+    Collection,
+    CollectionAttempt,
+    check_collection_revision,
+    compute_request_fingerprint,
+)
 from agentic_seo.models.diagnosis import Diagnosis
 from agentic_seo.models.entity import Entity, EntityRelationship
 from agentic_seo.models.experiment import ArmSpec, Experiment, ExperimentResult
@@ -61,6 +66,7 @@ ENTITY_MODELS: tuple[type[EntityModel], ...] = (
 
 VALUE_OBJECT_MODELS: tuple[type[ValueObject], ...] = (
     Period,
+    CollectionAttempt,
     Provenance,
     TransformationStep,
     ValidationPlan,
@@ -96,6 +102,7 @@ __all__ = [
     "AuditReport",
     "Citation",
     "Collection",
+    "CollectionAttempt",
     "Diagnosis",
     "Entity",
     "EntityMention",
@@ -127,7 +134,9 @@ __all__ = [
     "ValidationPlan",
     "ValueObject",
     "WorkflowState",
+    "check_collection_revision",
     "compose_provenance",
+    "compute_request_fingerprint",
     "new_id",
     "pin",
     "split_pinned_ref",

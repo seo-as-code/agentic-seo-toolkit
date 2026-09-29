@@ -123,3 +123,36 @@ class RecommendationStatus(StrEnum):
     SHIPPED = "shipped"
     VERIFIED = "verified"
     NOT_EFFECTIVE = "not_effective"
+
+
+class CollectionStatus(StrEnum):
+    """Lifecycle of a Collection, i.e. of one acquisition (ADR-028, ADR-034).
+
+    ``requested → acquiring → complete | partial | failed``; ``requested → not_attempted``.
+    Terminal states are final. An empty response is **not** a status: it is a ``complete``
+    collection whose attempt outcome is ``AcquisitionOutcome.OK_EMPTY``.
+    """
+
+    REQUESTED = "requested"
+    ACQUIRING = "acquiring"
+    COMPLETE = "complete"
+    PARTIAL = "partial"
+    FAILED = "failed"
+    NOT_ATTEMPTED = "not_attempted"
+
+
+class AcquisitionOutcome(StrEnum):
+    """Result of one acquisition attempt, task or page (ADR-028, ``COLLECTOR_ARCHITECTURE.md`` §6.2)."""
+
+    OK = "ok"
+    OK_EMPTY = "ok_empty"
+    RATE_LIMITED = "rate_limited"
+    QUOTA_EXCEEDED = "quota_exceeded"
+    AUTH_FAILED = "auth_failed"
+    PERMISSION_DENIED = "permission_denied"
+    TIMEOUT = "timeout"
+    SOURCE_UNAVAILABLE = "source_unavailable"
+    MALFORMED_RESPONSE = "malformed_response"
+    NOT_FOUND = "not_found"
+    UNSUPPORTED_REQUEST = "unsupported_request"
+    CANCELLED = "cancelled"

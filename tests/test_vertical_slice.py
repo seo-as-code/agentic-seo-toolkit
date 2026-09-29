@@ -273,8 +273,15 @@ def test_assembler_rejects_evidence_pointing_to_unknown_experiment(slice_result)
 def test_repository_round_trips_every_entity_type(tmp_path):
     repo = FilesystemRepository(tmp_path, "prj_1")
     for model, factory in f.ENTITY_FACTORIES.items():
-        obj = factory()
+        if model is RawArtifact:
+            # ADR-034: a RawArtifact only exists as bytes acquired under an acquiring Collection
+            obj = repo.ingest_bytes(b"x", collection=repo.get(Collection, f.COLLECTION_ID), original_name="x.csv")
+        else:
+            obj = factory()
         repo.put(obj)
+        if model is Collection:
+            obj = obj.start()
+            repo.put(obj)
         assert repo.get(model, obj.id) == obj
     assert repo.get_many(Finding, ["fnd_1"])[0].id == "fnd_1"
     assert repo.revisions(Evidence, "evd_1") == 1

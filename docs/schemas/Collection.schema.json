@@ -1,4 +1,82 @@
 {
+  "$defs": {
+    "AcquisitionOutcome": {
+      "description": "Result of one acquisition attempt, task or page (ADR-028, ``COLLECTOR_ARCHITECTURE.md`` §6.2).",
+      "enum": [
+        "ok",
+        "ok_empty",
+        "rate_limited",
+        "quota_exceeded",
+        "auth_failed",
+        "permission_denied",
+        "timeout",
+        "source_unavailable",
+        "malformed_response",
+        "not_found",
+        "unsupported_request",
+        "cancelled"
+      ],
+      "title": "AcquisitionOutcome",
+      "type": "string"
+    },
+    "CollectionAttempt": {
+      "additionalProperties": false,
+      "description": "One try at performing the acquisition (ADR-028). Retries append attempts.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "attempt": {
+          "minimum": 1,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/AcquisitionOutcome"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message"
+        }
+      },
+      "required": [
+        "attempt",
+        "at",
+        "outcome"
+      ],
+      "title": "CollectionAttempt",
+      "type": "object"
+    },
+    "CollectionStatus": {
+      "description": "Lifecycle of a Collection, i.e. of one acquisition (ADR-028, ADR-034).\n\n``requested → acquiring → complete | partial | failed``; ``requested → not_attempted``.\nTerminal states are final. An empty response is **not** a status: it is a ``complete``\ncollection whose attempt outcome is ``AcquisitionOutcome.OK_EMPTY``.",
+      "enum": [
+        "requested",
+        "acquiring",
+        "complete",
+        "partial",
+        "failed",
+        "not_attempted"
+      ],
+      "title": "CollectionStatus",
+      "type": "string"
+    },
+    "JsonValue": {}
+  },
   "additionalProperties": false,
   "properties": {
     "schema_version": {
@@ -38,9 +116,59 @@
       "type": "string"
     },
     "request": {
-      "additionalProperties": true,
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
       "title": "Request",
       "type": "object"
+    },
+    "request_fingerprint": {
+      "title": "Request Fingerprint",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/CollectionStatus",
+      "default": "requested"
+    },
+    "started_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Started At"
+    },
+    "finished_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Finished At"
+    },
+    "attempts": {
+      "items": {
+        "$ref": "#/$defs/CollectionAttempt"
+      },
+      "title": "Attempts",
+      "type": "array"
+    },
+    "raw_artifact_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Raw Artifact Ids",
+      "type": "array"
     },
     "metadata": {
       "additionalProperties": true,

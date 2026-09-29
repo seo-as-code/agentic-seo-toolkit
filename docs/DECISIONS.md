@@ -5,7 +5,8 @@ Estado:
 - ADR-001 a ADR-024: **aceptadas e implementadas** (Fase 0, spec v3.1 + cierre técnico);
 - ADR-025 a ADR-031: **aceptadas, pendientes de implementar** (cierre de la Fase 1A);
 - ADR-032: **diferida**;
-- ADR-033: **aceptada e implementada** (migración previa a la Fase 1B.1).
+- ADR-033: **aceptada e implementada** (migración previa a la Fase 1B.1);
+- ADR-034: **aceptada e implementada** (infraestructura de adquisición, Fase 1B.1). Implementa parte de ADR-025, ADR-026 y ADR-028.
 
 ---
 
@@ -151,6 +152,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - `Run` gana `consumed_collection_ids`.
   - **Pendiente para la 1B.1** (aclaraciones C-1 y C-2, `PHASE1A_REPORT.md`): la migración de la entidad `Source` de la Fase 0 (que hoy hace de raw artifact) y la ubicación física del raw. → **Resuelto en ADR-033.**
 - **Compatibilidad con Fase 0:** rompe `Source` y `Run` en la migración de la 1B.1.
+- **Nota posterior:** `Collection` con estado, intentos y fingerprint implementada en **ADR-034**; `CoverageReport` y `Run.consumed_collection_ids` siguen pendientes.
 
 ### ADR-026 (P02) — Provenance basada en collections (cierra el diseño de OI-003, alternativa A)
 - **Contexto:** `Provenance.run_id` singular no representa objetos que combinan adquisiciones de fuentes y momentos distintos, que es lo normal en GSC, GA4, CrUX, PSI, SF, DataForSEO, JetOctopus, Uberall y GEO.
@@ -165,6 +167,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - D, re-ingestar raws en cada run (duplica datos y falsea "cuándo se obtuvo").
 - **Consecuencias:** cambian `Provenance`, `compose_provenance` y la comprobación de runs del `ReportAssembler`.
 - **Compatibilidad con Fase 0:** rompe parcialmente (`run_id` pasa a opcional en objetos de adquisición).
+- **Nota posterior:** provenance de adquisición implementada en ADR-033 y ADR-034 (la `Collection` no lleva provenance, según §5.1). Falta `Run.consumed_collection_ids`.
 
 ### ADR-027 (P03) — Catálogos de sources y capabilities
 - **Contexto:** Source ≠ Capability (relación N:M). Un enum por proveedor o API no escala.
@@ -190,6 +193,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - un único enum de estado.
 - **Consecuencias:** toda regla de ausencia consulta la cobertura; los informes distinguen los tres casos.
 - **Compatibilidad con Fase 0:** aditiva en modelos nuevos; afecta a las métricas vía ADR-029.
+- **Nota posterior (ADR-034):** implementados `CollectionStatus` (más los estados no terminales `requested` y `acquiring`) y `AcquisitionOutcome`. `CoverageReport` y `DataAvailability` quedan diferidos hasta que tengan consumidor (collectors y `Observation`).
 
 ### ADR-029 (P05) — Observation como abstracción general; Metric se conserva
 - **Contexto:**
@@ -254,6 +258,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
 - **Relación con Collection:** una `Collection` (entidad mínima: `id`, `project_id`, `source_id`, `capability_id`, `requested_at`, `request`, `metadata`) agrupa los `RawArtifact` de una adquisición. Estado, cobertura, intentos, fingerprint e `import_metadata` se añaden en la Fase 1B.1.
 - **Relación con RawArtifact:** pertenece a una sola collection (`collection_id`), repite su `source_id`, y su provenance lleva `collection_ids` y `raw_artifact_ids` **sin `run_id`** (validado en el modelo).
 - **Relación con Run:** un Run no posee raw. Los objetos de análisis (`Metric`, `Evidence`, `Finding`) llevan `provenance.run_id` obligatorio más las `collection_ids` y `raw_artifact_ids` que consumen. Los datos normalizados (`SearchPerformance`, `AnalyticsData`) son de adquisición y **no** llevan run (validado en el modelo). `consumed_collection_ids` en `Run` sigue en el alcance de la 1B.1.
+- **Nota posterior (ADR-034):** estado, intentos y fingerprint de `Collection` implementados en la 1B.1; cobertura, `import_metadata` y `Run.consumed_collection_ids` diferidos.
 - **Consecuencias:**
   - `Provenance` gana `collection_ids` y `raw_artifact_ids`, y `run_id` pasa a opcional (implementación parcial de ADR-026, la estrictamente necesaria para esta migración);
   - `AuditReport` fija `source_ids` (proveedores), `collection_ids` y `raw_artifact_ids`;
@@ -263,6 +268,28 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - `Collector.collect(project, collection) -> list[RawArtifact]`; `Normalizer.normalize(artifact: RawArtifact)`;
   - `ingest_file(path, *, collection=...) -> RawArtifact`.
 - **Compatibilidad con Fase 0:** **rompe** (nombres y significado de campos, layout de storage, schemas JSON). No hay datos reales que migrar. No se mantiene doble semántica.
+
+### ADR-034 — Infraestructura de adquisición (Fase 1B.1: 1B.1.1–1B.1.3)
+- **Contexto:** ADR-025, ADR-026 y ADR-028 fijaron el diseño de `Collection`, su provenance y la semántica de ausencia; ADR-033 implementó solo el contrato mínimo. Al contrastar la especificación de la 1B.1 con ese diseño aparecieron ocho puntos (C-A…C-H) que el usuario decidió antes de implementar.
+- **Decisión:**
+  - **C-A — Ciclo de vida:** `CollectionStatus = requested, acquiring, complete, partial, failed, not_attempted`. Transiciones: `requested → acquiring | not_attempted`; `acquiring → acquiring | complete | partial | failed`. Los estados terminales son definitivos. **No existe `EMPTY`**: una respuesta vacía es `complete` con un intento `ok_empty`. Se mantiene la terminología de ADR-028 (`complete`, no `succeeded`).
+  - **C-B — Sin provenance en `Collection`** (se mantiene `COLLECTOR_ARCHITECTURE.md` §5.1): la collection es el ancla de la adquisición. El enlace autoritativo es `RawArtifact.collection_id`; `Collection.raw_artifact_ids` es un listado derivado. La coherencia entre ambos se comprueba en storage y en el `ReportAssembler`, no con validación cruzada en el modelo (ADR-020).
+  - **C-D — Campos de `Collection` implementados:** `status`, `attempts[]` (`CollectionAttempt`: `attempt`, `at`, `outcome`, `message`), `started_at`, `finished_at`, `request_fingerprint`, `raw_artifact_ids`, además de los de ADR-033. `request` pasa a `dict[str, JsonValue]` (serializable por construcción). **Diferidos:** `mode`, `data_period`, `source_version`, `client_version`, `credential_alias`, `import_metadata`, `cost`, `coverage`/`CoverageReport`, `duplicate_of`. **`DataAvailability` diferida por completo** hasta que exista `Observation`: `CollectionStatus` (adquisición), `AcquisitionOutcome` (intento) y `DataAvailability` (dato) siguen siendo tres capas distintas.
+  - **Reintentos:** son `attempts[]` numerados 1..n dentro de la misma collection; no crean collections nuevas ni cambian su identidad. Sin scheduler, backoff ni políticas de reintento.
+  - **C-C — Idempotencia = reconocimiento, no fusión:** `request_fingerprint` = sha256 del JSON canónico de `source_id + capability_id + request` (claves ordenadas, sin timestamps; el proyecto no entra porque se compara dentro del store de un proyecto). El storage ofrece `find_collections_by_fingerprint` y `find_raw_artifacts_by_hash`. **Nunca** se fusionan collections ni `RawArtifact` por compartir fingerprint o hash: igual hash ≠ misma collection. Dentro de una misma collection, los bytes idénticos comparten fichero físico (`<sha256><ext>`) pero cada adquisición tiene su `RawArtifact`. Entre collections no hay deduplicación física. `duplicate_of` queda diferido.
+  - **Append-only:** la revisión 1 de una collection es `requested`. Cada revisión siguiente es una transición legal, no cambia la identidad de la adquisición (`project_id`, `source_id`, `capability_id`, `requested_at`, `request`, `request_fingerprint`), no cambia `started_at` una vez fijado y solo añade intentos y raws (`check_collection_revision`, aplicada por el storage en cada `put`). Un `RawArtifact` es inmutable (solo revisión 1).
+  - **Raw:** se escriben bytes (`ingest_bytes`, `ingest_file`) y se guardan `RawArtifact` solo mientras la collection está `acquiring`. Nombre físico determinista `<sha256><ext>` (extensión del nombre original validada; sin timestamps ni UUID). Escritura atómica (fichero temporal + rename). `raw_hash` es el sha256 de los bytes; `read_raw_bytes` y `put` verifican hash, tamaño y ubicación.
+  - **C-H — Aislamiento por proyecto:** no se añade `project_id` a `RawArtifact`; su proyecto es `RawArtifact → collection_id → Collection.project_id`. El storage rechaza guardar o leer una `Collection` de otro proyecto, escribir raw en una collection de otro proyecto o no guardada, y guardar un `RawArtifact` cuya collection no exista en el proyecto o cuyo fichero no esté bajo `collections/<collection_id>/raw/` del proyecto.
+  - **C-F — mypy:** los tests nuevos están tipados y dentro de mypy. La exclusión global `^tests/` se sustituye por la lista explícita de los módulos de test heredados.
+  - **C-G — Roadmap:** 1B.1 = 1B.1.1 Collection/RawArtifact + 1B.1.2 ciclo de vida + 1B.1.3 storage e idempotencia; después 1B.2 Website/HTTP + native crawler, 1B.3 Screaming Frog, 1B.4 catálogos + contratos de collectors, 1B.5 GSC, 1B.6 GA4, 1B.7 CrUX…
+- **Alternativas descartadas:** estado `EMPTY` (mezcla estado y resultado); `provenance` en `Collection` (duplica `source_id` y `collection_id` y se desincroniza de `raw_artifact_ids`); `project_id` en `RawArtifact` (redundante); fusionar collections o raws por hash; almacén de raw direccionado por contenido y compartido entre collections (es la solución híbrida descartada en ADR-033).
+- **Consecuencias:**
+  - nuevos `CollectionStatus`, `AcquisitionOutcome` y `CollectionAttempt` (schema `CollectionAttempt.schema.json`); cambia `Collection.schema.json`;
+  - el storage gana `ingest_bytes`, `read_raw_bytes`, `raw_artifacts_of`, `find_collections_by_fingerprint`, `find_raw_artifacts_by_hash`, `iter_latest` y los errores `ProjectIsolationError`, `LifecycleError`, `IntegrityError` (subclases de `StorageError`);
+  - el `ReportAssembler` comprueba que un `RawArtifact` del manifiesto está listado por su collection cuando esta está en estado terminal;
+  - el vertical slice recorre `requested → acquiring → complete`.
+  - OI-003 sigue **parcialmente implementado**: falta `Run.consumed_collection_ids`, que llegará con la infraestructura de análisis correspondiente.
+- **Compatibilidad:** rompe la creación de raw fuera del ciclo de vida (un `RawArtifact` ya no se puede guardar sin collection `acquiring` y fichero en su sitio) y cambia el schema de `Collection`. No hay datos reales que migrar.
 
 ### Decisiones sin cambio estructural
 - **H-8 — `ProducerType`:** **confirmación**, no cambio. Se mantiene el modelo existente y sus restricciones: `REPORTER` puede producir `AuditReport` pero no `Evidence` (ADR-023).
@@ -282,8 +309,9 @@ tests. Ver `COLLECTOR_ARCHITECTURE.md` §2.
 |---|---|---|
 | OI-001 | **Cerrado** | ADR-023 |
 | OI-002 | **Cerrado** | ADR-024 |
-| OI-003 | **Diseño cerrado, implementación pendiente** | ADR-026 (alternativa A); se implementa en la Fase 1B.1 |
+| OI-003 | **Diseño cerrado, implementación parcial** | ADR-026 (alternativa A); provenance de adquisición implementada (ADR-033, ADR-034); falta `Run.consumed_collection_ids` |
 
 ### OI-003 — `Provenance.run_id` es singular
 Historia: abierto en la Fase 0; analizado en la Fase 1A (`PHASE1A_REVIEW.md` §9); **alternativa
-A aprobada** (ADR-026). El código sigue con `run_id` singular hasta la Fase 1B.1.
+A aprobada** (ADR-026). Implementado: `collection_ids` y `raw_artifact_ids` en `Provenance` y `run_id` opcional en
+objetos de adquisición (ADR-033, ADR-034). Pendiente: `Run.consumed_collection_ids`, con la infraestructura de análisis.

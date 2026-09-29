@@ -14,7 +14,7 @@ class Run(EntityModel):
     """An analysis execution (ADR-025). Status transitions create new revisions.
 
     A Run does not acquire data: acquisitions are Collections, whose RawArtifacts live
-    under ``collections/<collection_id>/raw/``. Consumed collections are declared in 1B.1.
+    under ``collections/<collection_id>/raw/``. ``consumed_collection_ids`` is pending (OI-003, ADR-034).
     """
 
     project_id: str = Field(min_length=1)

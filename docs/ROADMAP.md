@@ -5,7 +5,7 @@ PHASE 0  Architecture, Contracts & Vertical Slice         (cerrada, commit 5ac51
    ↓
 PHASE 1A Data Sources, Search Intelligence & Collector Architecture (diseño)  (cerrada)
    ↓
-PHASE 1B Adquisición: 1B.1 Collection/RawArtifact/infraestructura → collectors  ← siguiente (no iniciada)
+PHASE 1B Adquisición: 1B.1 infraestructura (cerrada) → 1B.2… collectors  ← siguiente: 1B.2 (no iniciada)
    ↓
 PHASE 2  Normalization & Analysis (almacenamiento columnar: ADR-032 diferida)
    ↓
@@ -50,22 +50,33 @@ Entregables: `SOURCE_INVENTORY.md`, `SOURCE_CAPABILITY_MATRIX.md`, `COLLECTOR_AR
 Ninguna credencial externa es requisito actual: todo se valida primero con fixtures, exports
 o datos de prueba, y las credenciales reales llegan después mediante integration tests.
 
-## Fase 1B (no iniciada)
+## Fase 1B
 
-Siguiente paso, **único**: **Phase 1B.1 — Collection / RawArtifact / Acquisition Infrastructure**:
-- `Collection`, `RawArtifact`, `CollectionStatus`, `AcquisitionOutcome`, `CoverageReport`, `DataAvailability`;
-- provenance con `collection_ids` (ADR-026);
-- `Run` como ejecución de análisis con `consumed_collection_ids`;
-- catálogos de sources y capabilities;
-- transporte fixture/mock;
-- tests de contrato sin red (T-01…T-17).
+```text
+1B.1  Collection / RawArtifact / Acquisition Infrastructure   (cerrada, ADR-034)
+      ├── 1B.1.1 Collection / RawArtifact
+      ├── 1B.1.2 Acquisition lifecycle
+      └── 1B.1.3 Storage + idempotency
+1B.2  Website / HTTP + Native Crawler                          ← siguiente (no iniciada)
+1B.3  Screaming Frog
+1B.4  Source / Capability Catalog + Collector Contracts
+1B.5  GSC
+1B.6  GA4
+1B.7  CrUX
+…     resto de fuentes según las prioridades aprobadas
+```
 
-Prerrequisito ya cumplido (ADR-033): `Source` (proveedor), `Collection` mínima, `RawArtifact` y
-raw en `collections/<collection_id>/raw/`. La 1B.1 completa `Collection` (estado, cobertura,
-intentos), `Run.consumed_collection_ids`, los catálogos y el transporte fixture/mock. Las fuentes se incorporan después, en el orden de prioridades
-aprobado; el orden detallado se fijará al cerrar la 1B.1.
+**1B.1 (cerrada):** `Collection` con ciclo de vida (`requested → acquiring → complete | partial | failed`;
+`not_attempted`), `CollectionAttempt` con `AcquisitionOutcome`, `request_fingerprint`, `raw_artifact_ids`;
+`ingest_bytes`/`read_raw_bytes`; aislamiento por proyecto; reconocimiento de peticiones y contenido
+repetidos sin fusión; revisiones append-only (ADR-033, ADR-034).
+
+**Pendiente, fuera de la 1B.1:** `CoverageReport`, `DataAvailability` (con `Observation`), `duplicate_of`,
+campos de `Collection` diferidos (`mode`, `source_version`, `import_metadata`…), `Run.consumed_collection_ids`
+(con la infraestructura de análisis), catálogos de sources y capabilities (1B.4), transporte fixture/mock y
+tests de contrato de collectors.
 
 OI-001 y OI-002 quedaron cerrados en la Fase 0 (ADR-023, ADR-024). OI-003: diseño cerrado
-(ADR-026, alternativa A), implementación en la 1B.1.
+(ADR-026, alternativa A), implementación parcial (ADR-033, ADR-034; falta `Run.consumed_collection_ids`).
 
 No implementar fases futuras sin su propia especificación aprobada.

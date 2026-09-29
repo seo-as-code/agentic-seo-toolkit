@@ -165,13 +165,16 @@ Project
 - lo que cruza periodos o fuentes es una **multi-collection** dentro de **un** run de análisis (p. ej. un run de comparación consume la colección GSC de septiembre y la de agosto);
 - el caso realmente multi-run (un `AuditReport` que agrega runs distintos) usa los `run_ids` del manifiesto, que ya existen;
 - `Provenance` incorpora `collection_ids: list[str]`, y `run_id` es opcional solo en objetos de adquisición (`Collection`, `RawArtifact`, normalizados).
-- Ubicación de cada campo: §5.1. **Se implementa en la Fase 1B.1.**
+- Ubicación de cada campo: §5.1. **Implementado parcialmente** (ADR-033, ADR-034); falta `Run.consumed_collection_ids`.
 
 ### 4.4 Collection (modelo aprobado)
 
-> **Implementado en ADR-033 (mínimo):** `id`, `revision`, `project_id`, `source_id`, `capability_id`,
-> `requested_at`, `request`, `metadata`. El resto de campos de esta tabla (estado, cobertura, intentos,
-> fingerprint, versiones, `import_metadata`, `raw_artifact_ids`, coste, `duplicate_of`) se añade en la Fase 1B.1.
+> **Implementado:** ADR-033 (`id`, `revision`, `project_id`, `source_id`, `capability_id`, `requested_at`,
+> `request`, `metadata`) y ADR-034 (`status`, `attempts[]`, `started_at`, `finished_at`, `request_fingerprint`,
+> `raw_artifact_ids`). **Diferidos** hasta que los collectors los necesiten: `mode`, `data_period`/`data_as_of`,
+> `source_version`, `client_version`, `credential_alias`, `import_metadata`, `coverage`, `cost`, `duplicate_of`.
+> `Collection` **no** lleva `provenance` (§5.1). `CollectionAttempt` implementado: `attempt`, `at`, `outcome`,
+> `message` (`http_status` y `retry_after` diferidos).
 
 | Campo | Propósito |
 |---|---|
@@ -210,7 +213,7 @@ Project
 | `source_version` / API version | obligatoria si la fuente la expone; si no, `unknown` explícito |
 | `code_version` | git SHA del toolkit (deuda de la Fase 0: hoy es la versión del paquete) |
 | `schema_version` | del modelo normalizado resultante |
-| **Deduplicación** | dos collections con igual `request_fingerprint` **y** igual `response_hash` → la segunda se marca `duplicate_of`. Se guarda igualmente la collection y no se vuelve a normalizar. Los raw idénticos (mismo `raw_hash`) se almacenan una sola vez (ya ocurre con la ruta `<sha256><ext>`) |
+| **Deduplicación** | **Reconocimiento, nunca fusión (ADR-034).** Se reconocen collections con igual `request_fingerprint` y raws con igual `raw_hash`, pero igual hash ≠ misma collection: cada adquisición conserva su collection, su `RawArtifact` y su procedencia. Dentro de **una** collection, los bytes idénticos comparten fichero físico (`<sha256><ext>`) con `RawArtifact` distintos; entre collections no hay deduplicación física. `duplicate_of` (igual fingerprint **y** igual `response_hash`) queda **diferido**; no hay política global de deduplicación entre collections |
 | **Colecciones repetidas** | mismo fingerprint y distinta respuesta = **dos observaciones distintas en el tiempo**; nunca se sobrescribe. Es la base para medir volatilidad (SERPs, respuestas de IA) |
 | **Reintentos** | dentro de una collection: `attempts[]`; no crean collections nuevas |
 | **Paginación** | una collection, N raws ordenados (`page_index`); la cobertura indica si se llegó al final |
@@ -260,6 +263,10 @@ Hay dos niveles que no se deben confundir: **la adquisición** (¿pudimos pregun
 
 ### 6.1 `CollectionStatus` (nivel adquisición)
 
+> **Implementado (ADR-034)** con dos estados no terminales previos: `requested` (creada) y `acquiring`
+> (en curso). Transiciones: `requested → acquiring | not_attempted`; `acquiring → complete | partial | failed`.
+> No hay estado "empty": una respuesta vacía es `complete` + intento `ok_empty`.
+
 | Estado | Significado |
 |---|---|
 | `complete` | se obtuvo todo lo pedido; la cobertura declarada es total |
@@ -268,6 +275,8 @@ Hay dos niveles que no se deben confundir: **la adquisición** (¿pudimos pregun
 | `not_attempted` | la fuente está configurada pero no se ejecutó (desactivada, sin credenciales) |
 
 ### 6.2 `AcquisitionOutcome` (por intento, tarea o página)
+
+> **Implementado (ADR-034)** como `CollectionAttempt.outcome`. `CoverageReport` diferido.
 
 `ok`, `ok_empty` (respuesta válida con 0 filas), `rate_limited`, `quota_exceeded`,
 `auth_failed`, `permission_denied`, `timeout`, `source_unavailable` (5xx, DNS),
@@ -281,6 +290,8 @@ existe para la fuente: CrUX sin registro, propiedad GSC inexistente), `unsupport
 consultas anonimizadas").
 
 ### 6.3 `DataAvailability` (nivel dato u observación)
+
+> **Diferido (ADR-034):** se implementa con `Observation` (ADR-029); no se crea un enum sin consumidor.
 
 | Valor | Significado | Ejemplo |
 |---|---|---|
@@ -360,7 +371,7 @@ provenance, evidencia, storage e informes.
 2. **Por qué no encaja:**
    - `Source` significa proveedor y **no se renombra** (H-1 aprobada en esta forma);
    - la entidad `Source` de la Fase 0 hacía el papel de raw artifact; **ADR-033** movió sus campos físicos a `RawArtifact` y redefinió `Source` como proveedor.
-3. **Relaciones (implementado):** `collection_id`, `source_id` (proveedor), `raw_location`, `raw_hash`, `acquired_at`, `content_type`, `original_name`, `size_bytes`. Pendiente para la 1B.1: `page_index`, `response_hash`.
+3. **Relaciones (implementado):** `collection_id`, `source_id` (proveedor), `raw_location`, `raw_hash`, `acquired_at`, `content_type`, `original_name`, `size_bytes`. Diferidos (ADR-034): `page_index`, `response_hash`.
 4. **Ciclo de vida:** inmutable (revisión 1 siempre).
 5–8. Provenance: paso `collector`. Evidencia: origen de toda la cadena. Storage: raw + objeto JSONL. Informes: no directo.
 
@@ -424,7 +435,7 @@ Detalle en `COMPETITOR_MODEL.md`. `CompetitorObservation` **no** es un modelo ap
 
 ## 9. Decisiones sobre la Fase 0 (estado tras la revisión de la Fase 1A)
 
-Ninguna está implementada: se aplican a partir de la Fase 1B.1.
+Se aplican a partir de la Fase 1B.1. Implementado hasta ahora: ADR-033 (Source, RawArtifact, raw por collection) y ADR-034 (ciclo de vida de Collection, intentos, fingerprint, aislamiento).
 
 | Id | Propuesta original | Estado | Decisión final |
 |---|---|---|---|

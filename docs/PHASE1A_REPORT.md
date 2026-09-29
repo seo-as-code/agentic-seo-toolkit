@@ -133,8 +133,10 @@ No se han creado credenciales ni añadido secretos. Ninguna API externa es depen
 7. **Deudas heredadas de la Fase 0:** `code_version` sin git SHA; escala del storage; validación en dos niveles (ADR-020).
 8. **Screaming Frog:** solo Internal → All verificado; `Muy difícil`↔`Very Hard` y la unidad de `Response Time` sin confirmar.
 9. **Especificación del repo padre** (`parent-workspace/docs/specs/…`) sigue en v3.1 y no recoge las decisiones de la 1A (no se modifica el repo padre).
-10. **Tests sin tipado estático:** `tests/` excluido de mypy (98 errores de anotación si se incluye). Decidir si se tipan en la 1B.1.
+10. **Tests sin tipado estático:** decidido en ADR-034 (C-F). Los tests nuevos están tipados y dentro de mypy; solo los módulos de test heredados siguen excluidos, por nombre (deuda heredada).
 
 ## 9. Próximo paso
 
-**Phase 1B.1 — Collection / RawArtifact / Acquisition Infrastructure.** No iniciada.
+**Phase 1B.1 — Collection / RawArtifact / Acquisition Infrastructure: cerrada** (ADR-034; aclaraciones
+C-A…C-H decididas por el usuario antes de implementar). Siguiente: **Phase 1B.2 — Website / HTTP + Native
+Crawler** (no iniciada). Roadmap actualizado en `ROADMAP.md`.

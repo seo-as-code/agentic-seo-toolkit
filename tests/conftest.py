@@ -29,7 +29,9 @@ from agentic_seo.models import (
     utc_now,
 )
 from agentic_seo.models.enums import (
+    AcquisitionOutcome,
     CausalClaimLevel,
+    CollectionStatus,
     ConfidenceMethod,
     Effort,
     EvidencePolarity,
@@ -113,9 +115,17 @@ def run_vertical_slice(tmp_path: Path) -> SliceResult:
         requested_at=utc_now(),
         request={"file": FIXTURE.name},
     )
-    repo.put(collection)
+    repo.put(collection)  # revision 1: requested
+    collection = collection.start()
+    repo.put(collection)  # revision 2: acquiring
     raw_artifact = repo.ingest_file(FIXTURE, collection=collection, content_type="text/csv")
     repo.put(raw_artifact)
+    collection = collection.record_attempt(AcquisitionOutcome.OK)
+    repo.put(collection)  # revision 3: attempt recorded
+    collection = collection.add_raw_artifacts([raw_artifact.id])
+    repo.put(collection)  # revision 4: raw listed
+    collection = collection.finish(CollectionStatus.COMPLETE)
+    repo.put(collection)  # revision 5: complete
 
     # 2. normalize
     rows = GscCsvNormalizer().normalize(raw_artifact)
