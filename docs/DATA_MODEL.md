@@ -21,7 +21,7 @@ Todas las fechas son `datetime` con zona horaria, normalizadas a UTC. Las fechas
 | `Project` | sitio/cliente auditado; `confidentiality` controla la publicación |
 | `Run` | una **ejecución de análisis**; unidad de reproducibilidad (`config_snapshot_hash`, `code_version`). No posee raw |
 | `Source` | **proveedor** de datos (quién los proporciona): `id` = slug de catálogo (`gsc`, `screaming_frog`, `dataforseo`…), `name`, `source_type` (ADR-033) |
-| `Collection` | una **adquisición** concreta contra un Source: `source_id`, `capability_id`, `requested_at`, `request`, `request_fingerprint`, `status`, `started_at`, `finished_at`, `attempts[]`, `raw_artifact_ids`. Sin `provenance`: es el ancla de la adquisición (ADR-025, ADR-033, ADR-034) |
+| `Collection` | una **adquisición** concreta contra un Source: `source_id`, `capability_id`, `requested_at`, `request`, `request_fingerprint`, `status`, `started_at`, `finished_at`, `attempts[]`, `raw_artifact_ids`, `coverage`. Sin `provenance`: es el ancla de la adquisición (ADR-025, ADR-033, ADR-034, ADR-035) |
 | `RawArtifact` | el **artefacto físico** adquirido: `collection_id`, `source_id`, `raw_location`, `raw_hash`, `acquired_at`, `content_type`, `size_bytes`. Vive en `collections/<collection_id>/raw/`; sin run (ADR-033) |
 | `Evidence` | puntero a un dato observado/derivado (`nature`, `origin`, `locator`, `observed_value`) |
 | `Metric` | valor medido con unidad, periodo, dimensiones y provenance |
@@ -75,6 +75,10 @@ Source (proveedor) ─1:N─ Collection (adquisición) ─1:N─ RawArtifact (co
   ordenadas; sin timestamps ni proyecto). Se calcula al crear la collection y el modelo verifica que
   coincide. `request` debe ser JSON.
 - **`raw_hash`** = sha256 de los bytes guardados, tal cual (nunca de metadatos).
+- **Cobertura** (`CoverageReport`, ADR-035): `expected_units` (`None` = desconocido), `obtained_units`,
+  `failed_units[]` (`FailedUnit`: fallo de **transporte**), `skipped_units[]` (`SkippedUnit` + `SkipReason`:
+  `robots_disallowed`, `out_of_scope`, `max_pages`, `max_depth`, `duplicate`; omisión por **política**),
+  `truncated` + `truncation_reason`, `known_gaps[]`. Infraestructura genérica de adquisición, no un modelo SEO.
 
 **Significado de los identificadores (único en todo el sistema):**
 
@@ -99,7 +103,7 @@ Experiment ─< Diagnosis.experiment_ids, Evidence.experiment_id, ValidationPlan
 `SourceType`, `FindingCategory`, `Severity`, `Priority` (p0–p3), `Effort` (xs–xl),
 `ProducerType` (origen; incluye `reporter`, ADR-023), `EvidenceNature` (naturaleza), `EvidencePolarity`,
 `ConfidenceMethod`, `CausalClaimLevel`, `ExperimentDesign`, `ExperimentStatus`,
-`RecommendationStatus`, `CollectionStatus` y `AcquisitionOutcome` (ADR-028, ADR-034). Son cerradas: ampliarlas requiere un ADR.
+`RecommendationStatus`, `CollectionStatus`, `AcquisitionOutcome` (ADR-028, ADR-034) y `SkipReason` (ADR-035). Son cerradas: ampliarlas requiere un ADR.
 
 - **Idioma:** formato ISO 639-1 (`^[a-z]{2}$`).
 - **País:** texto libre, porque GSC usa códigos alfa-3.
@@ -152,6 +156,7 @@ Validadores:
 | revisión 1 = `requested`; proyecto de la collection = el del repositorio; raws listados pertenecen a la collection | `FilesystemRepository.put` |
 | `RawArtifact`: collection existente en el proyecto y `acquiring`; mismo `source_id`; fichero bajo su `raw/` con hash y tamaño correctos; inmutable | `FilesystemRepository.put` |
 | un `RawArtifact` del manifiesto está listado por su collection si esta está en estado terminal | `ReportAssembler` |
+| `CoverageReport`: `truncated` ⇔ `truncation_reason`; `FailedUnit.outcome` no exitoso; una collection `complete` no está truncada ni tiene unidades fallidas; `requested`/`not_attempted` sin cobertura | `CoverageReport`, `FailedUnit`, `Collection` |
 | datos de adquisición sin `run_id` en provenance | `SearchPerformance`, `AnalyticsData` |
 | objetos de análisis con `provenance.run_id` obligatorio (`Finding`: igual a `Finding.run_id`) | `Metric`, `Evidence`, `Finding` |
 | `preregistered_at` < `started_at` de los runs de tratamiento | `ReportAssembler` |

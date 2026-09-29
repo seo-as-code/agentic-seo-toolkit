@@ -156,3 +156,16 @@ class AcquisitionOutcome(StrEnum):
     NOT_FOUND = "not_found"
     UNSUPPORTED_REQUEST = "unsupported_request"
     CANCELLED = "cancelled"
+
+
+class SkipReason(StrEnum):
+    """Why a unit of an acquisition was deliberately not requested (policy, ADR-035).
+
+    A skip is neither a transport failure (``AcquisitionOutcome``) nor a received response.
+    """
+
+    ROBOTS_DISALLOWED = "robots_disallowed"
+    OUT_OF_SCOPE = "out_of_scope"
+    MAX_PAGES = "max_pages"
+    MAX_DEPTH = "max_depth"
+    DUPLICATE = "duplicate"

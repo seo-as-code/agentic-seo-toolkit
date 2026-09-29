@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "AcquisitionOutcome": {
+      "description": "Result of one acquisition attempt, task or page (ADR-028, ``COLLECTOR_ARCHITECTURE.md`` §6.2).",
+      "enum": [
+        "ok",
+        "ok_empty",
+        "rate_limited",
+        "quota_exceeded",
+        "auth_failed",
+        "permission_denied",
+        "timeout",
+        "source_unavailable",
+        "malformed_response",
+        "not_found",
+        "unsupported_request",
+        "cancelled"
+      ],
+      "title": "AcquisitionOutcome",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A unit (URL, page, task…) whose acquisition failed at transport level (ADR-035).",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "unit": {
+      "minLength": 1,
+      "title": "Unit",
+      "type": "string"
+    },
+    "outcome": {
+      "$ref": "#/$defs/AcquisitionOutcome"
+    },
+    "message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Message"
+    }
+  },
+  "required": [
+    "unit",
+    "outcome"
+  ],
+  "title": "FailedUnit",
+  "type": "object"
+}

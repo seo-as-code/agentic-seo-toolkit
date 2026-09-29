@@ -1,5 +1,8 @@
 # Arquitectura de adquisición (Fase 1A, diseño aprobado)
 
+> **Implementación:** ADR-033 (Source/RawArtifact), ADR-034 (ciclo de vida de Collection, 1B.1) y ADR-035
+> (native crawler, contrato mínimo de collector, `CoverageReport`, 1B.2). El resto sigue siendo diseño.
+>
 > Estado: **diseño aprobado en el cierre de la Fase 1A** (ADR-025 a ADR-031 aceptadas,
 > ADR-032 diferida; ver `DECISIONS.md`). **Nada está implementado todavía**: el código de la
 > Fase 0 solo se ha cambiado en lo que exigía ADR-033 (cierre de C-1 y C-2: `Source` como proveedor,
@@ -276,7 +279,10 @@ Hay dos niveles que no se deben confundir: **la adquisición** (¿pudimos pregun
 
 ### 6.2 `AcquisitionOutcome` (por intento, tarea o página)
 
-> **Implementado (ADR-034)** como `CollectionAttempt.outcome`. `CoverageReport` diferido.
+> **Implementado (ADR-034)** como `CollectionAttempt.outcome`. **`CoverageReport` implementado (ADR-035)**, con
+> `skipped_units` (`SkipReason`) además de lo descrito abajo. Para `http.*` y `crawl.*`, un estado HTTP recibido
+> (incluidos 4xx y 5xx del sitio) es un **dato**, no un `AcquisitionOutcome`: `source_unavailable` significa
+> DNS, conexión o TLS, no un 5xx del sitio auditado.
 
 `ok`, `ok_empty` (respuesta válida con 0 filas), `rate_limited`, `quota_exceeded`,
 `auth_failed`, `permission_denied`, `timeout`, `source_unavailable` (5xx, DNS),
@@ -421,7 +427,8 @@ Detalle en `COMPETITOR_MODEL.md`. `CompetitorObservation` **no** es un modelo ap
   vista on-page de un `CrawlResource` HTML.
 - Los logs **no** necesitan entidad propia: son `Observation`s agregadas (hits por URL, bot,
   día y status) con `measurement_kind = log_observation`. Las líneas de log crudas se quedan en raw.
-- **Decisión pendiente D-1:** si `CrawlResource` sustituye a `Page` o conviven.
+- **Decisión pendiente D-1:** si `CrawlResource` sustituye a `Page` o conviven. Sigue abierta tras la 1B.2
+  (ADR-035, solo adquisición); se decide antes de la 1B.3, porque afecta también a Screaming Frog.
 
 ### 8.7 Local y entidades: `Listing` (a decidir)
 - Una ficha de un directorio (GBP, Uberall por directorio) con NAP, categorías, horario,

@@ -35,8 +35,9 @@ import re
 import shutil
 import uuid
 from collections.abc import Callable, Iterator, Sequence
+from datetime import datetime
 from pathlib import Path, PurePath
-from typing import TypeVar
+from typing import Any, TypeVar
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
@@ -258,16 +259,24 @@ class FilesystemRepository:
         *,
         collection: Collection,
         original_name: str | None = None,
+        suffix: str | None = None,
         content_type: str | None = None,
+        acquired_at: datetime | None = None,
+        metadata: dict[str, Any] | None = None,
         producer_id: str = FIXTURE_PRODUCER_ID,
         producer_version: str = FIXTURE_PRODUCER_VERSION,
     ) -> RawArtifact:
         """Write ``content`` to ``collections/<collection_id>/raw/<sha256><ext>`` as a RawArtifact.
 
-        ``<ext>`` is the suffix of ``original_name`` (none if not given). Does not persist the
+        ``<ext>`` is ``suffix`` if given, else the suffix of ``original_name`` (none if neither).
+        ``acquired_at`` is when the bytes were received (defaults to now). Does not persist the
         RawArtifact; the caller does ``put``.
         """
-        suffix = self._suffix(original_name)
+        if suffix is not None:
+            if not suffix or not _SUFFIX_RE.match(suffix):
+                raise StorageError(f"unsupported raw file extension {suffix!r}")
+        else:
+            suffix = self._suffix(original_name)
         digest = sha256_bytes(content)
 
         def write(target: Path) -> None:
@@ -280,6 +289,8 @@ class FilesystemRepository:
             write=write,
             original_name=original_name,
             content_type=content_type,
+            acquired_at=acquired_at,
+            metadata=metadata,
             producer_id=producer_id,
             producer_version=producer_version,
         )
@@ -357,6 +368,8 @@ class FilesystemRepository:
         content_type: str | None,
         producer_id: str,
         producer_version: str,
+        acquired_at: datetime | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> RawArtifact:
         self._check_collection_project(collection)
         stored = self._acquiring_collection(collection.id)
@@ -385,7 +398,7 @@ class FilesystemRepository:
             input_hash=digest,
             output_ids=[raw_id],
             parameters={"original_name": original_name} if original_name else {},
-            executed_at=utc_now(),
+            executed_at=acquired_at or utc_now(),
         )
         return RawArtifact(
             id=raw_id,
@@ -397,6 +410,7 @@ class FilesystemRepository:
             content_type=content_type,
             original_name=original_name,
             size_bytes=target.stat().st_size,
+            metadata=dict(metadata or {}),
             provenance=Provenance(
                 source_ids=[stored.source_id],
                 collection_ids=[stored.id],

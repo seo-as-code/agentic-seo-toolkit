@@ -1,0 +1,165 @@
+{
+  "$defs": {
+    "AcquisitionOutcome": {
+      "description": "Result of one acquisition attempt, task or page (ADR-028, ``COLLECTOR_ARCHITECTURE.md`` §6.2).",
+      "enum": [
+        "ok",
+        "ok_empty",
+        "rate_limited",
+        "quota_exceeded",
+        "auth_failed",
+        "permission_denied",
+        "timeout",
+        "source_unavailable",
+        "malformed_response",
+        "not_found",
+        "unsupported_request",
+        "cancelled"
+      ],
+      "title": "AcquisitionOutcome",
+      "type": "string"
+    },
+    "FailedUnit": {
+      "additionalProperties": false,
+      "description": "A unit (URL, page, task…) whose acquisition failed at transport level (ADR-035).",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/AcquisitionOutcome"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message"
+        }
+      },
+      "required": [
+        "unit",
+        "outcome"
+      ],
+      "title": "FailedUnit",
+      "type": "object"
+    },
+    "SkipReason": {
+      "description": "Why a unit of an acquisition was deliberately not requested (policy, ADR-035).\n\nA skip is neither a transport failure (``AcquisitionOutcome``) nor a received response.",
+      "enum": [
+        "robots_disallowed",
+        "out_of_scope",
+        "max_pages",
+        "max_depth",
+        "duplicate"
+      ],
+      "title": "SkipReason",
+      "type": "string"
+    },
+    "SkippedUnit": {
+      "additionalProperties": false,
+      "description": "A unit deliberately not requested because of a policy (ADR-035). Not a failure.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/SkipReason"
+        }
+      },
+      "required": [
+        "unit",
+        "reason"
+      ],
+      "title": "SkippedUnit",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What an acquisition obtained, failed and skipped (ADR-028 §6.2, ADR-035).\n\nGeneric acquisition infrastructure: ``unit`` is whatever the capability counts (a URL, a\npage of results, a task). ``expected_units`` is ``None`` when unknown in advance (a crawl).",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "expected_units": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Units"
+    },
+    "obtained_units": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Obtained Units",
+      "type": "integer"
+    },
+    "failed_units": {
+      "items": {
+        "$ref": "#/$defs/FailedUnit"
+      },
+      "title": "Failed Units",
+      "type": "array"
+    },
+    "skipped_units": {
+      "items": {
+        "$ref": "#/$defs/SkippedUnit"
+      },
+      "title": "Skipped Units",
+      "type": "array"
+    },
+    "truncated": {
+      "default": false,
+      "title": "Truncated",
+      "type": "boolean"
+    },
+    "truncation_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Truncation Reason"
+    },
+    "known_gaps": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Known Gaps",
+      "type": "array"
+    }
+  },
+  "title": "CoverageReport",
+  "type": "object"
+}

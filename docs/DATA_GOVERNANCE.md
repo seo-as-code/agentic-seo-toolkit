@@ -22,6 +22,17 @@ Alineado con las reglas de confidencialidad de `geo-visibility-toolkit/AGENTS.md
    no deben incluir credenciales.
 7. **Métricas:** no se inventan métricas de clientes para documentos públicos.
 
+## Rastreo con el native crawler (ADR-035)
+
+- **robots.txt es obligatorio** y no se puede desactivar. Frecuencia máxima por defecto: 1 petición/s por
+  host, o `Crawl-delay` si es mayor. User-agent identificable (`agentic-seo-toolkit/<versión>`).
+- **Alcance por defecto:** solo los hosts del dominio del proyecto (el dominio y su `www.`). Las URLs externas
+  se registran como omitidas y nunca se piden.
+- El sobre HTTP guarda las cabeceras de respuesta tal como las observa la librería, incluidas las cookies que
+  el sitio envía a un visitante anónimo (`Set-Cookie`). Las peticiones no llevan credenciales ni cookies.
+- El HTML guardado puede contener datos personales publicados en la web auditada. Se trata como cualquier raw:
+  confidencial según `Project.confidentiality` y sujeto a la retención de abajo.
+
 ## Retención del raw (política; no implementada en Fase 0)
 
 - El raw es inmutable y se guarda bajo `collections/<collection_id>/raw/` con su `sha256` (ADR-033).

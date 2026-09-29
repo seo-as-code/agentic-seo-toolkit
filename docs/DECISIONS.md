@@ -6,7 +6,8 @@ Estado:
 - ADR-025 a ADR-031: **aceptadas, pendientes de implementar** (cierre de la Fase 1A);
 - ADR-032: **diferida**;
 - ADR-033: **aceptada e implementada** (migración previa a la Fase 1B.1);
-- ADR-034: **aceptada e implementada** (infraestructura de adquisición, Fase 1B.1). Implementa parte de ADR-025, ADR-026 y ADR-028.
+- ADR-034: **aceptada e implementada** (infraestructura de adquisición, Fase 1B.1). Implementa parte de ADR-025, ADR-026 y ADR-028;
+- ADR-035: **aceptada e implementada** (Website/HTTP + native crawler, Fase 1B.2).
 
 ---
 
@@ -48,7 +49,7 @@ Estado:
 
 ### ADR-010 — Separación de capas verificada con import-linter
 - **Decisión:** 4 contratos en `.importlinter`, ejecutados en CI local y en `tests/test_architecture.py`.
-- **Consecuencia:** import-linter no acepta subpaquetes de paquetes externos como módulo prohibido. Resuelto con un tipo de contrato propio en ADR-024 (hoy hay 6 contratos).
+- **Consecuencia:** import-linter no acepta subpaquetes de paquetes externos como módulo prohibido. Resuelto con un tipo de contrato propio en ADR-024 (6 en la Fase 0; 8 desde ADR-035).
 
 ### ADR-011 — Recomendaciones como tickets con ciclo de vida de re-medición
 - **Decisión:** `acceptance_criteria` (≥ 1), `owner_team`, `ValidationPlan`, `RecommendationStatus`, `Outcome`.
@@ -179,6 +180,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - entidades persistidas por fuente;
   - ampliar `SourceType` con cada proveedor.
 - **Consecuencias:** el papel de `SourceType` (clave corta alineada con el catálogo o retirada gradual) se concreta al implementar el catálogo. No se añaden valores al enum en la Fase 1A.
+- **Nota posterior (ADR-035):** la Source `native_crawler` usa `SourceType.CRAWLER`; no se añade `WEBSITE`. Sus capabilities son constantes del collector hasta el catálogo (1B.4).
 - **Compatibilidad con Fase 0:** compatible por ahora (el enum no cambia).
 
 ### ADR-028 (P04) — Semántica de ausencia y disponibilidad
@@ -194,6 +196,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
 - **Consecuencias:** toda regla de ausencia consulta la cobertura; los informes distinguen los tres casos.
 - **Compatibilidad con Fase 0:** aditiva en modelos nuevos; afecta a las métricas vía ADR-029.
 - **Nota posterior (ADR-034):** implementados `CollectionStatus` (más los estados no terminales `requested` y `acquiring`) y `AcquisitionOutcome`. `CoverageReport` y `DataAvailability` quedan diferidos hasta que tengan consumidor (collectors y `Observation`).
+- **Nota posterior (ADR-035):** `CoverageReport` implementado (con `skipped_units` y `SkipReason`). Para `http.*` y `crawl.*`, un estado HTTP recibido es un dato, no un `AcquisitionOutcome`. `DataAvailability` sigue diferido.
 
 ### ADR-029 (P05) — Observation como abstracción general; Metric se conserva
 - **Contexto:**
@@ -290,6 +293,59 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - el vertical slice recorre `requested → acquiring → complete`.
   - OI-003 sigue **parcialmente implementado**: falta `Run.consumed_collection_ids`, que llegará con la infraestructura de análisis correspondiente.
 - **Compatibilidad:** rompe la creación de raw fuera del ciclo de vida (un `RawArtifact` ya no se puede guardar sin collection `acquiring` y fichero en su sitio) y cambia el schema de `Collection`. No hay datos reales que migrar.
+
+### ADR-035 — Website/HTTP + native crawler: contrato mínimo de collector, semántica HTTP y cobertura (Fase 1B.2)
+- **Contexto:** primer collector real. El análisis previo (K-1…K-6, N-1…N-5) encontró que el protocolo `Collector` no puede registrar ciclo de vida ni cobertura, que un crawl necesita robots y sitemaps dentro de su adquisición, que ADR-028 no distingue "respuesta HTTP del sitio" de "fallo de adquisición", que `CoverageReport` estaba diferido, que `SourceType` no tiene `website` y que los modelos normalizados de crawl dependen de D-1. El usuario decidió cada punto antes de implementar.
+- **Decisión:**
+  - **K-1 — Contrato mínimo:** `HttpTransport` (Protocol) con implementación real (`StdlibHttpTransport`, `http.client`) y de fixture (`FakeTransport`); `AcquisitionRunner` genérico lleva el ciclo de vida (`requested → acquiring → intento + cobertura + raws → terminal`). Un collector solo implementa `AcquisitionTask.acquire` y escribe raws por un `RawSink`. `protocols.Collector` no cambia (`NativeCrawler.collect` lo cumple). La 1B.4 generalizará este contrato sin romperlo.
+  - **K-2 — Robots y sitemaps del crawl:** se guardan como RawArtifacts **dentro** de la collection `crawl.page_inventory`. `crawl.robots` y `crawl.sitemap` siguen existiendo para adquisiciones independientes. Sin dependencias entre collections.
+  - **K-3 — Semántica HTTP:** en `http.*` y `crawl.*` todo estado HTTP recibido (200, 301, 404, 500…) es un **dato**. `AcquisitionOutcome` solo representa fallos de transporte: `timeout`; `source_unavailable` para DNS, conexión y TLS; `malformed_response` si la respuesta HTTP no se puede parsear. Las URLs no pedidas por política son **unidades omitidas** en la cobertura. El enum `AcquisitionOutcome` no se amplía. `transport failure ≠ HTTP response ≠ policy skip`.
+  - **K-4 — `CoverageReport` activado** (infraestructura genérica, no SEO): `expected_units` (`None` = desconocido), `obtained_units`, `failed_units[]` (`FailedUnit`: `unit`, `outcome` no exitoso, `message`), `skipped_units[]` (`SkippedUnit`: `unit`, `reason`), `truncated` + `truncation_reason`, `known_gaps[]`. `SkipReason` = `robots_disallowed`, `out_of_scope`, `max_pages`, `max_depth`, `duplicate`. `Collection.coverage` se fija antes del estado terminal; una collection `complete` no puede estar truncada ni tener unidades fallidas.
+  - **K-5 — Una sola Source `native_crawler`** (`SourceType.CRAWLER`) con las capabilities `http.page_fetch`, `crawl.page_inventory`, `crawl.robots`, `crawl.sitemap`. No se añade `SourceType.WEBSITE`.
+  - **K-6 — Solo adquisición:** ni `Observation`, ni `CrawlResource`, ni `Page`/`LinkEdge` normalizados, ni normalizers. **D-1 sigue abierta** hasta antes de la 1B.3.
+  - **N-1 — Raw de un intercambio HTTP = dos RawArtifacts:** el **cuerpo** (byte-exacto tras el transfer decoding de HTTP/1.1, sin content decoding) y un **sobre JSON** (`requested_url`, `method`, `user_agent`, `request_headers`, `status_code`, `reason_phrase`, `http_version`, `headers`, `location`, `content_encoding`, `acquired_at`, `timing`, `body_sha256`, `body_size`, `truncated`, `transport`, `fidelity`). El sobre referencia el cuerpo solo por hash. Byte-exacto: cuerpo y `status_code`. Observado por la librería: `reason_phrase`, `http_version`, `headers` (ISO-8859-1, recortados; orden y repeticiones conservados). Observado por el toolkit: tiempos. Sin `application/http` reconstruido ni WARC.
+  - **N-2 — Política por defecto, configurable y dentro del `request`** (y por tanto del `request_fingerprint`): 1 petición/s por host; `max_pages` 500; `max_depth` 5; timeout 10 s; cuerpo máximo 5 MB; 10 redirecciones. Alcance = hosts del `project.domain` (el dominio y su gemelo `www.`); las URLs externas se registran como omitidas (`out_of_scope`) y nunca se piden. robots.txt obligatorio, sin opción para desactivarlo. UA identificable (`agentic-seo-toolkit/<versión>`). `Crawl-delay` se respeta si es mayor que el intervalo.
+  - **N-3 — Solo stdlib:** `http.client`/`urllib.parse`, `html.parser`, `xml.etree`, `gzip`/`zlib`. Sin requests, httpx, urllib3, aiohttp, bs4, lxml ni html5lib (contrato de import-linter). Matcher de robots propio, conforme a RFC 9309 y cubierto por tests.
+  - **N-4 — Extracción de enlaces en el collector** solo para construir la frontera. Los `LinkEdge` normalizados los derivará un normalizer futuro desde el raw.
+  - **N-5 — Subpaquete `agentic_seo.web`:** funciones puras (URLs, robots, enlaces, sitemaps, decodificación acotada). No importa ningún otro subpaquete (contrato de import-linter) ni LLM ni SDK de Google.
+  - **T-17:** la suite bloquea sockets y DNS (`RuntimeError`, no `OSError`, para que un transporte no lo confunda con un fallo de transporte). El único test con red real está marcado `network` y se salta salvo `AGENTIC_SEO_NETWORK_TESTS=1`.
+- **Decisiones de implementación (dentro de lo aprobado):**
+  - `max_pages` cuenta toda petición que no sea robots.txt (páginas, saltos de redirección, sitemaps). Alcanzarlo **trunca** (`truncation_reason = "max_pages"`) → `partial`, según §6.1. `max_depth` es un límite del alcance pedido: sus omisiones no truncan.
+  - Profundidad: URL inicial = 0; enlace = +1; el destino de una redirección hereda la profundidad; las URLs de sitemap tienen profundidad 0.
+  - Redirecciones: el transporte no las sigue; el crawler encola el `Location` (cada salto es un intercambio propio). Si una cadena supera `max_redirects`, el destino no se pide y se anota en `known_gaps`: no hay `SkipReason` para ello.
+  - robots.txt: 2xx → reglas; 4xx → todo permitido **salvo 429**, tratado como inalcanzable (conservador); 5xx o sin respuesta → todo prohibido; hasta 5 redirecciones (RFC 9309), y más → no disponible. Una redirección de robots.txt fuera del alcance no se sigue y se trata como inalcanzable (no se piden URLs externas).
+  - Percent-encoding en robots.txt: ver **Decisión 7** abajo.
+  - Duplicados: se registra como `duplicate` una variante escrita de forma distinta (sin fragmento) cuya forma normalizada ya estaba en la frontera, una vez por variante. Las repeticiones exactas no se registran.
+  - Enlaces seguidos: `<a>`, `<area>`, `<link rel=canonical|alternate|next|prev>`. `rel=nofollow`, meta robots y `X-Robots-Tag` **no** limitan la frontera: robots.txt es el único control de acceso aprobado.
+  - Resultado del intento: `ok` si se obtuvo al menos una respuesta; si no, el primer fallo de transporte; `ok_empty` si todo se omitió por política. Estado terminal: `complete` / `partial` / `failed` según resultado y cobertura (`terminal_status`).
+  - `ingest_bytes` gana `suffix`, `acquired_at` y `metadata` (ampliación mínima del storage). `RawArtifact.metadata` de los raws HTTP: `http_role` (`body` / `envelope`), `role` (`robots` / `page` / `sitemap`) y `url`.
+  - Si una tarea lanza una excepción inesperada, la collection queda `acquiring` (inacabada a la vista) y la excepción se propaga.
+- **Aprobación de las decisiones de implementación:** el usuario aprobó las seis anteriores (redirecciones → `known_gaps`; `nofollow`, meta robots y `X-Robots-Tag` no limitan la frontera y quedan en el raw para los normalizers; robots.txt 429 → inalcanzable; redirección de robots.txt fuera del alcance → no se sigue; `max_pages` trunca y `max_depth` es límite de alcance; alcance por defecto = dominio + `www.`) y, tras corregirla, la **Decisión 7**.
+- **Decisión 7 — Percent-encoding y caracteres especiales en robots.txt** (opción A aprobada):
+  - *Corrección del registro:* la primera versión de esta decisión afirmaba que decodificar los escapes de caracteres no reservados "se apartaba" de RFC 9309. **Era falso**: es lo que exige el RFC. Al verificarlo contra los ejemplos del RFC aparecieron tres divergencias reales y **permisivas**: el crawler habría pedido URLs prohibidas. Estaban en los caracteres reservados y se han corregido.
+  - **RFC 9309 → requisito normativo:**
+    - §2.2.2: *"Octets in the URI and robots.txt paths outside the range of the ASCII coded character set, and those in the reserved range defined by [RFC3986], MUST be percent-encoded … prior to comparison."*
+    - §2.2.2: *"If a percent-encoded ASCII octet is encountered in the URI, it MUST be unencoded prior to comparison, unless it is a reserved character in the URI … or the character is outside the unreserved character range."*
+    - Tabla de §2.2.2: `/foo/bar?baz=quz` → igual; `/foo/bar?baz=https://foo.bar` → `/foo/bar?baz=https%3A%2F%2Ffoo.bar`; `/foo/bar/ツ` → `/foo/bar/%E3%83%84`; `/foo/bar/%E3%83%84` → igual; `/foo/bar/%62%61%7A` → `/foo/bar/baz`.
+    - §2.2.3: `*` y `$` son especiales en las reglas; para casarlos literalmente se usa `%2A` y `%24` (`/path/file-with-a-%2A.html` ↔ `…/file-with-a-*.html`; `/path/foo-%24` ↔ `…/foo-$`).
+  - **Interpretación de implementación → cómo lo implementamos** (`web.robots.canonical_robots_path`, una forma canónica aplicada a la regla y a la URI):
+    1. no ASCII → escapes UTF-8; hexadecimal en mayúsculas; escapes de no reservados decodificados. *Sigue el RFC.* Extensión nuestra: la decodificación se aplica también a la regla, para que una regla escrita con escapes (fila 5) case con la URI decodificada;
+    2. los escapes de reservados se conservan (`%2F` en una ruta no es `/`). *Sigue el RFC;*
+    3. en la URI, `*` → `%2A` y `$` → `%24`; en la regla, `*` es comodín, el `$` final es ancla y cualquier otro `$` pasa a `%24`; por tanto `%2A`/`%24` en una regla son siempre literales. *Sigue §2.2.3;*
+    4. **interpretación nuestra, no cita literal del RFC:** en la query (tras el primer `?`) se codifican en ambos lados los delimitadores generales `:` `/` `?` `@` `[` `]`, y se dejan intactos `=`, `&`, `;` y el resto de subdelimitadores. El texto del RFC dice que los reservados se codifican, pero su propia tabla deja sin codificar el `/` de la ruta, el primer `?` y `=`. Esta es la regla más estrecha que encontramos que reproduce las cinco filas sin romper `?a=b&c=d`. **Consecuencia documentada:** una regla no casa con un `/` literal dentro de un valor de query (`/*/x` no casa con `/a?next=/x`).
+    - "Coincidencia más larga" (*most octets*) se mide sobre la regla canónica.
+  - **Tests → evidencia verificable:**
+    - `tests/test_web.py::test_rfc9309_percent_encoding_and_special_characters`: 32 casos × `allow`/`disallow`. Cubre las cinco filas de §2.2.2, los ejemplos de §2.2.3, `%2A`/`%24` como literales, `*`/`$` como comodín y ancla, escapes de reservados en la ruta, la estructura de query (`?a=b&c=d`, `;`, orden de parámetros, `?sessionid=`) y la consecuencia de la interpretación de query.
+    - `tests/test_web.py::test_canonical_robots_path`: la forma canónica, caso a caso.
+    - `tests/test_native_crawler.py::test_crawler_obeys_rfc9309_literal_special_characters`: de extremo a extremo; el crawler no pide ninguna de las tres URLs antes divergentes.
+    - Verificado además ejecutando estos tests contra el comportamiento anterior: fallan 11. Son los 3 casos divergentes en `allow` y `disallow`, la fila 2 en sentido inverso, la consecuencia de query y el test de extremo a extremo.
+- **Alternativas descartadas:** ver K-1…K-6 y N-1…N-5 en el análisis de la 1B.2 (adelantar la 1B.4; collections dependientes; `blocked_by_policy`; cobertura sin tipo en `metadata`; dos Sources; decidir D-1 ahora; `application/http` o WARC; httpx; extracción de enlaces en un normalizer).
+- **Consecuencias:**
+  - modelos: `CoverageReport`, `FailedUnit`, `SkippedUnit`, `SkipReason`; `Collection.coverage` y `Collection.set_coverage()`; schemas nuevos y `Collection.schema.json` cambiado;
+  - `collectors/` deja de estar vacío (`http_transport`, `clock`, `runner`, `native_crawler`);
+  - import-linter pasa de 6 a 8 contratos (`web` independiente; solo stdlib para HTTP/HTML);
+  - la matriz de fuentes fusiona "Website/HTTP" y "Native crawler" en la Source `native_crawler`.
+- **Compatibilidad:** aditiva. `Collection` gana un campo opcional; el vertical slice no cambia.
 
 ### Decisiones sin cambio estructural
 - **H-8 — `ProducerType`:** **confirmación**, no cambio. Se mantiene el modelo existente y sus restricciones: `REPORTER` puede producir `AuditReport` pero no `Evidence` (ADR-023).

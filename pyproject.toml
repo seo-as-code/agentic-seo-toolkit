@@ -32,6 +32,9 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]
+markers = [
+    "network: real-network integration test; skipped unless AGENTIC_SEO_NETWORK_TESTS=1 (T-17, ADR-035)",
+]
 
 [tool.ruff]
 line-length = 120

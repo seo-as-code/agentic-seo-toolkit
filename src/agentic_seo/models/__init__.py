@@ -15,6 +15,9 @@ from agentic_seo.models.base import (
 from agentic_seo.models.collection import (
     Collection,
     CollectionAttempt,
+    CoverageReport,
+    FailedUnit,
+    SkippedUnit,
     check_collection_revision,
     compute_request_fingerprint,
 )
@@ -67,6 +70,9 @@ ENTITY_MODELS: tuple[type[EntityModel], ...] = (
 VALUE_OBJECT_MODELS: tuple[type[ValueObject], ...] = (
     Period,
     CollectionAttempt,
+    CoverageReport,
+    FailedUnit,
+    SkippedUnit,
     Provenance,
     TransformationStep,
     ValidationPlan,
@@ -103,6 +109,7 @@ __all__ = [
     "Citation",
     "Collection",
     "CollectionAttempt",
+    "CoverageReport",
     "Diagnosis",
     "Entity",
     "EntityMention",
@@ -113,6 +120,7 @@ __all__ = [
     "EvidenceLink",
     "Experiment",
     "ExperimentResult",
+    "FailedUnit",
     "Finding",
     "LLMCall",
     "Metric",
@@ -126,6 +134,7 @@ __all__ = [
     "Recommendation",
     "Run",
     "SearchPerformance",
+    "SkippedUnit",
     "Source",
     "StepRecord",
     "ToolResult",

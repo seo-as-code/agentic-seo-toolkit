@@ -56,13 +56,15 @@ def test_expected_layers_exist():
         "workflows",
         "storage",
         "reports",
+        "web",
     }
     subpackages = {m.name for m in pkgutil.iter_modules(agentic_seo.__path__) if m.ispkg}
     assert expected <= subpackages
 
 
 def test_agents_and_workflows_are_empty_in_phase_0():
-    for pkg in ("agentic_seo.agents", "agentic_seo.workflows", "agentic_seo.interpreters", "agentic_seo.collectors"):
+    # collectors stopped being empty in Phase 1B.2 (ADR-035); see test_native_crawler.py
+    for pkg in ("agentic_seo.agents", "agentic_seo.workflows", "agentic_seo.interpreters"):
         module = importlib.import_module(pkg)
         assert list(pkgutil.iter_modules(module.__path__)) == [], f"{pkg} must stay empty in Phase 0"
 
@@ -102,6 +104,9 @@ SPEC_ENTITIES = {
 SPEC_VALUE_OBJECTS = {
     "Period",
     "CollectionAttempt",
+    "CoverageReport",
+    "FailedUnit",
+    "SkippedUnit",
     "Provenance",
     "TransformationStep",
     "ValidationPlan",

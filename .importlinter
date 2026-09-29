@@ -27,6 +27,7 @@ forbidden_modules =
     agentic_seo.workflows
     agentic_seo.storage
     agentic_seo.reports
+    agentic_seo.web
 
 [importlinter:contract:pipeline-layers]
 name = pipeline layers never import a later layer
@@ -58,14 +59,16 @@ source_modules =
     agentic_seo.interpreters
     agentic_seo.storage
     agentic_seo.reports
+    agentic_seo.web
 forbidden_modules =
     agentic_seo.agents
     agentic_seo.workflows
 
 [importlinter:contract:deterministic-layers-no-llm]
-name = collectors, normalizers, analyzers and rules import no LLM library
+name = collectors, normalizers, analyzers, rules and web import no LLM library
 type = forbidden
 source_modules =
+    agentic_seo.web
     agentic_seo.collectors
     agentic_seo.normalizers
     agentic_seo.analyzers
@@ -81,9 +84,10 @@ forbidden_modules =
 allow_indirect_imports = False
 
 [importlinter:contract:google-sdk-only-in-collectors]
-name = normalizers, analyzers and rules import no Google SDK
+name = normalizers, analyzers, rules and web import no Google SDK
 type = forbidden
 source_modules =
+    agentic_seo.web
     agentic_seo.normalizers
     agentic_seo.analyzers
     agentic_seo.rules
@@ -97,6 +101,7 @@ forbidden_modules =
 name = deterministic layers import no Google GenAI or Gemini SDK
 type = forbidden_external_submodules
 source_modules =
+    agentic_seo.web
     agentic_seo.collectors
     agentic_seo.normalizers
     agentic_seo.analyzers
@@ -107,3 +112,42 @@ forbidden_modules =
     google.ai.generativelanguage
     google.cloud.aiplatform
     vertexai
+
+# ADR-035 (N-5): agentic_seo.web is pure web logic, independent of every other subpackage
+[importlinter:contract:web-is-independent]
+name = web imports no other agentic_seo subpackage
+type = forbidden
+source_modules =
+    agentic_seo.web
+forbidden_modules =
+    agentic_seo.models
+    agentic_seo.settings
+    agentic_seo.logging
+    agentic_seo.protocols
+    agentic_seo.catalog
+    agentic_seo.sources
+    agentic_seo.collectors
+    agentic_seo.normalizers
+    agentic_seo.analyzers
+    agentic_seo.rules
+    agentic_seo.interpreters
+    agentic_seo.agents
+    agentic_seo.workflows
+    agentic_seo.storage
+    agentic_seo.reports
+
+# ADR-035 (N-3): stdlib only for HTTP, HTML and XML in 1B.2
+[importlinter:contract:http-stdlib-only]
+name = web and collectors import no third-party HTTP or HTML library
+type = forbidden
+source_modules =
+    agentic_seo.web
+    agentic_seo.collectors
+forbidden_modules =
+    requests
+    httpx
+    urllib3
+    aiohttp
+    bs4
+    lxml
+    html5lib

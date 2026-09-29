@@ -17,7 +17,8 @@ RAW → NORMALIZED → ANALYSIS → RULES → FINDINGS → LLM INTERPRETATION �
 | Capa | Entrada → salida | Prohibido |
 |---|---|---|
 | `sources/` | descriptores de proveedores (`Source` = quién proporciona los datos) | lógica de extracción |
-| `collectors/` | una `Collection` (adquisición) → `RawArtifact`s inmutables | transformar, diagnosticar |
+| `collectors/` | una `Collection` (adquisición) → `RawArtifact`s inmutables; `AcquisitionRunner` lleva el ciclo de vida; transporte HTTP intercambiable (ADR-035) | transformar, diagnosticar, crear modelos normalizados |
+| `web/` | lógica web pura: URLs, robots.txt (RFC 9309), enlaces, sitemaps, decodificación acotada (ADR-035) | I/O, red, importar otros subpaquetes |
 | `normalizers/` | `RawArtifact` → entidades normalizadas (`SearchPerformance`…), sin run | juicios, umbrales |
 | `analyzers/` | entidades normalizadas → `Metric` (dentro de un `Run`) | emitir findings |
 | `rules/` | `Metric` + `RuleParams` → `RuleResult(findings, evidence)` | LLM, leer `settings` |
@@ -31,7 +32,7 @@ RAW → NORMALIZED → ANALYSIS → RULES → FINDINGS → LLM INTERPRETATION �
 
 ## 3. Contratos de dependencias (verificados)
 
-`.importlinter` define 6 contratos que `lint-imports` (ejecutado desde la raíz del repo) y `tests/test_architecture.py` comprueban:
+`.importlinter` define 8 contratos que `lint-imports` (ejecutado desde la raíz del repo) y `tests/test_architecture.py` comprueban:
 
 1. `models` no importa ningún otro subpaquete de `agentic_seo`.
 2. Capas del pipeline, de arriba abajo: `reports`, `interpreters`, `rules`, `analyzers`,
@@ -46,6 +47,11 @@ RAW → NORMALIZED → ANALYSIS → RULES → FINDINGS → LLM INTERPRETATION �
    `google.ai.generativelanguage`, `google.cloud.aiplatform` ni `vertexai`. Los clientes de
    GSC/GA4 (`google.oauth2`, `google.analytics.*`, `googleapiclient`) siguen permitidos en
    collectors (ADR-024).
+7. `web` no importa ningún otro subpaquete de `agentic_seo` (ADR-035).
+8. `web` y `collectors` no importan librerías HTTP/HTML de terceros (`requests`, `httpx`, `urllib3`,
+   `aiohttp`, `bs4`, `lxml`, `html5lib`): solo stdlib en la 1B.2 (ADR-035).
+
+Además, **T-17**: la suite de tests bloquea sockets y DNS; ningún test depende de la red real.
 
 `protocols.py` importa `AuditReportView` solo bajo `TYPE_CHECKING` (spec §33.1), así que no
 hay ciclo en tiempo de ejecución entre `protocols` y `reports`.
@@ -137,6 +143,25 @@ Los logs (`agentic_seo.logging`) son para depurar. Nunca se reconstruye el linea
   adquisición conserva su collection, su `RawArtifact` y su fichero. Solo dentro de una misma collection
   los bytes idénticos comparten fichero físico (con `RawArtifact` distintos).
 
+**Native crawler (ADR-035):** Source `native_crawler` (`SourceType.CRAWLER`), capabilities
+`http.page_fetch`, `crawl.page_inventory`, `crawl.robots` y `crawl.sitemap`. Solo adquisición.
+
+```text
+NativeCrawler.new_collection(project, capability, urls, **policy)   → Collection requested (política en request)
+NativeCrawler.acquire → AcquisitionRunner.run
+   → acquiring
+   → por origen: robots.txt → RawArtifacts (cuerpo + sobre)
+   → por URL de la frontera: alcance → robots → límites → HttpTransport.send (sin seguir redirecciones)
+       → RawArtifact cuerpo (byte-exacto) + RawArtifact sobre JSON (status, cabeceras, tiempos, body_sha256)
+       → 3xx: encola Location · 2xx HTML: extrae enlaces para la frontera · 2xx sitemap: encola <loc>
+   → intento (ok | fallo de transporte) + CoverageReport (obtenidas, fallidas, omitidas, truncado, huecos)
+   → complete | partial | failed
+```
+
+- Estado HTTP recibido = **dato**. Fallo de transporte (DNS, conexión, TLS, timeout) = `failed_units` +
+  `AcquisitionOutcome`. URL no pedida por política = `skipped_units` con `SkipReason`.
+- robots.txt es obligatorio (RFC 9309, matcher propio). 5xx, 429 o sin respuesta = todo prohibido; otros 4xx = todo permitido.
+
 - Las entidades son inmutables. Un cambio de estado crea una **revisión nueva** con el mismo `id`.
 - `put` rechaza revisiones fuera de secuencia; `get` devuelve la última o la pedida.
 - `AuditReport` fija `"<id>@<revision>"`: un informe se reproduce exactamente aunque las
@@ -162,9 +187,9 @@ decidir adapter/refactor, y solo después escribir código.
 >
 > **Ya implementado (ADR-033, ADR-034):** `Source` como proveedor, `Collection` con ciclo de vida, intentos,
 > `request_fingerprint` y `raw_artifact_ids`, `RawArtifact`, raw en `collections/<collection_id>/raw/`,
-> aislamiento por proyecto y provenance de adquisición frente a análisis. **Pendiente:** cobertura
-> (`CoverageReport`), `DataAvailability`, `duplicate_of`, `Run.consumed_collection_ids`, catálogos (1B.4) y
-> collectors (1B.2 en adelante).
+> aislamiento por proyecto y provenance de adquisición frente a análisis; `CoverageReport` y el native crawler
+> (ADR-035, solo adquisición). **Pendiente:** `DataAvailability`, `duplicate_of`, `Run.consumed_collection_ids`,
+> D-1 y modelos normalizados de crawl, catálogos (1B.4) y el resto de collectors.
 
 ```text
                            PROJECT

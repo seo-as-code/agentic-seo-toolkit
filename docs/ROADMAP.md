@@ -5,7 +5,7 @@ PHASE 0  Architecture, Contracts & Vertical Slice         (cerrada, commit 5ac51
    ↓
 PHASE 1A Data Sources, Search Intelligence & Collector Architecture (diseño)  (cerrada)
    ↓
-PHASE 1B Adquisición: 1B.1 infraestructura (cerrada) → 1B.2… collectors  ← siguiente: 1B.2 (no iniciada)
+PHASE 1B Adquisición: 1B.1 infraestructura y 1B.2 native crawler (cerradas) → 1B.3 Screaming Frog  ← siguiente
    ↓
 PHASE 2  Normalization & Analysis (almacenamiento columnar: ADR-032 diferida)
    ↓
@@ -57,8 +57,8 @@ o datos de prueba, y las credenciales reales llegan después mediante integratio
       ├── 1B.1.1 Collection / RawArtifact
       ├── 1B.1.2 Acquisition lifecycle
       └── 1B.1.3 Storage + idempotency
-1B.2  Website / HTTP + Native Crawler                          ← siguiente (no iniciada)
-1B.3  Screaming Frog
+1B.2  Website / HTTP + Native Crawler                          (cerrada, ADR-035; solo adquisición)
+1B.3  Screaming Frog                                           ← siguiente (no iniciada); decidir D-1 antes
 1B.4  Source / Capability Catalog + Collector Contracts
 1B.5  GSC
 1B.6  GA4
@@ -71,7 +71,11 @@ o datos de prueba, y las credenciales reales llegan después mediante integratio
 `ingest_bytes`/`read_raw_bytes`; aislamiento por proyecto; reconocimiento de peticiones y contenido
 repetidos sin fusión; revisiones append-only (ADR-033, ADR-034).
 
-**Pendiente, fuera de la 1B.1:** `CoverageReport`, `DataAvailability` (con `Observation`), `duplicate_of`,
+**1B.2 (cerrada):** Source `native_crawler` (`http.page_fetch`, `crawl.page_inventory`, `crawl.robots`,
+`crawl.sitemap`); `HttpTransport` real (stdlib) y fake; `AcquisitionRunner`; `CoverageReport`; robots RFC 9309;
+sobre HTTP + cuerpo como raws; T-17 (sin red en tests). Sin normalizers ni modelos de crawl (D-1 abierta).
+
+**Pendiente, fuera de la 1B.1:** `DataAvailability` (con `Observation`), `duplicate_of`,
 campos de `Collection` diferidos (`mode`, `source_version`, `import_metadata`…), `Run.consumed_collection_ids`
 (con la infraestructura de análisis), catálogos de sources y capabilities (1B.4), transporte fixture/mock y
 tests de contrato de collectors.

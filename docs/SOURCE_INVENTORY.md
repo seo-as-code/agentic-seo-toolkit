@@ -14,6 +14,7 @@ Tipos de medición (`measurement_kind`) y semántica de ausencia: `COLLECTOR_ARC
 ## A. Website / crawling
 
 ### A.1 Website / HTTP (fetch directo)
+> **ADR-035:** implementado como capability `http.page_fetch` de la Source `native_crawler`.
 - **Aporta:** respuesta HTTP real de una URL (status, cabeceras incluidas `X-Robots-Tag`,
   `Link rel=canonical`, redirecciones, HTML).
 - **Preguntas:** ¿responde? ¿qué devuelve a un cliente concreto (user-agent)? ¿qué dice el HTML?
@@ -22,6 +23,9 @@ Tipos de medición (`measurement_kind`) y semántica de ausencia: `COLLECTOR_ARC
   añada un renderizador) ni lo que ve Googlebot (IP, UA y caché distintas).
 
 ### A.2 Native lightweight crawler
+> **ADR-035:** implementado (`crawl.page_inventory`, `crawl.robots`, `crawl.sitemap`), solo adquisición, con todos
+> los requisitos de abajo: robots.txt (RFC 9309), límite de frecuencia, UA identificable, límites de páginas y
+> profundidad, deduplicación por URL normalizada. Stdlib, sin reutilizar código de los repos antiguos.
 - **Aporta:** inventario de URLs, grafo de enlaces y on-page básico sin licencias.
 - **Existe:**
   - `ai-seo-toolkit/scripts/lib/common.py`: `fetch_html`, `parse_page`, `discover_internal_urls`;

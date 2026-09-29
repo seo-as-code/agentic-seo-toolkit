@@ -138,5 +138,5 @@ No se han creado credenciales ni añadido secretos. Ninguna API externa es depen
 ## 9. Próximo paso
 
 **Phase 1B.1 — Collection / RawArtifact / Acquisition Infrastructure: cerrada** (ADR-034; aclaraciones
-C-A…C-H decididas por el usuario antes de implementar). Siguiente: **Phase 1B.2 — Website / HTTP + Native
-Crawler** (no iniciada). Roadmap actualizado en `ROADMAP.md`.
+C-A…C-H decididas por el usuario antes de implementar). **Phase 1B.2 — Website / HTTP + Native Crawler:
+cerrada** (ADR-035). Siguiente: **Phase 1B.3 — Screaming Frog**, con D-1 decidida antes. Roadmap en `ROADMAP.md`.

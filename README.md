@@ -19,7 +19,7 @@ que sea modular, auditable y reproducible. En esta fase define:
 ## Qué NO es todavía
 
 - No es un agente ni contiene lógica agentic.
-- No es un crawler.
+- No es un crawler completo: el native crawler (ADR-035) es ligero, solo adquiere raw y no sustituye a Screaming Frog.
 - No es una plataforma SaaS.
 - No es un auditor automático: no conecta ninguna API ni ejecuta auditorías reales.
 - No es un sistema LangGraph/LangChain.
@@ -65,7 +65,7 @@ Requiere Python ≥ 3.11.
 python -m venv .venv
 .venv/Scripts/python -m pip install -e ".[dev]"      # en Linux/macOS: .venv/bin/python
 .venv/Scripts/python -m pytest                       # incluye el vertical slice
-.venv/Scripts/lint-imports                           # 6 contratos (ejecutar desde la raíz del repo)
+.venv/Scripts/lint-imports                           # 8 contratos (ejecutar desde la raíz del repo)
 .venv/Scripts/ruff check src tests scripts tools
 .venv/Scripts/mypy
 .venv/Scripts/python scripts/export_schemas.py       # regenera docs/schemas/
@@ -87,7 +87,7 @@ src/agentic_seo/
 ├── logging.py     logging estructurado (JSON) con redacción de secretos
 ├── catalog/       catálogo de códigos de finding
 ├── sources/       descriptores de fuentes (vacío en Fase 0)
-├── collectors/    (vacío en Fase 0)
+├── collectors/    native_crawler.py (http.* y crawl.*), http_transport.py, runner.py (ciclo de vida)
 ├── normalizers/   gsc_csv.py (slice)
 ├── analyzers/     search_ctr.py (slice)
 ├── rules/         ctr_opportunity.py (slice)
@@ -95,6 +95,7 @@ src/agentic_seo/
 ├── agents/        (vacío en Fase 0)
 ├── workflows/     (vacío en Fase 0)
 ├── storage/       filesystem.py: entidades append-only, ciclo de vida de Collection, raw por collection
+├── web/           lógica web pura: URLs, robots.txt (RFC 9309), enlaces, sitemaps
 └── reports/       assembler.py + json_report.py
 tests/             tests de modelos, config, arquitectura, provenance y slice
 scripts/           export_schemas.py
@@ -107,7 +108,7 @@ docs/              ARCHITECTURE, DATA_MODEL, DECISIONS, ROADMAP, REUSE_INVENTORY
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): capas, flujo de datos y provenance.
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md): modelos, taxonomías y semántica de `confidence`.
-- [docs/DECISIONS.md](docs/DECISIONS.md): ADR-001 a ADR-034 y asuntos abiertos (OI-003).
+- [docs/DECISIONS.md](docs/DECISIONS.md): ADR-001 a ADR-035 y asuntos abiertos (OI-003).
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases 0 a 8.
 - [docs/REUSE_INVENTORY.md](docs/REUSE_INVENTORY.md): capacidades reutilizables de los proyectos existentes.
 - [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md): confidencialidad, PII y retención.

@@ -23,7 +23,7 @@ from typing import Any, Self
 from pydantic import Field, JsonValue, model_validator
 
 from agentic_seo.models.base import EntityModel, Sha256, UtcDatetime, ValueObject, utc_now
-from agentic_seo.models.enums import AcquisitionOutcome, CollectionStatus
+from agentic_seo.models.enums import AcquisitionOutcome, CollectionStatus, SkipReason
 
 TERMINAL_STATUSES = frozenset(
     {
@@ -86,6 +86,51 @@ class CollectionAttempt(ValueObject):
     message: str | None = None  # never secrets
 
 
+class FailedUnit(ValueObject):
+    """A unit (URL, page, task…) whose acquisition failed at transport level (ADR-035)."""
+
+    unit: str = Field(min_length=1)
+    outcome: AcquisitionOutcome
+    message: str | None = None  # never secrets
+
+    @model_validator(mode="after")
+    def _check_failure(self) -> Self:
+        if self.outcome in SUCCESS_OUTCOMES:
+            raise ValueError(f"a failed unit cannot have a successful outcome ({self.outcome.value!r})")
+        return self
+
+
+class SkippedUnit(ValueObject):
+    """A unit deliberately not requested because of a policy (ADR-035). Not a failure."""
+
+    unit: str = Field(min_length=1)
+    reason: SkipReason
+
+
+class CoverageReport(ValueObject):
+    """What an acquisition obtained, failed and skipped (ADR-028 §6.2, ADR-035).
+
+    Generic acquisition infrastructure: ``unit`` is whatever the capability counts (a URL, a
+    page of results, a task). ``expected_units`` is ``None`` when unknown in advance (a crawl).
+    """
+
+    expected_units: int | None = Field(default=None, ge=0)
+    obtained_units: int = Field(default=0, ge=0)
+    failed_units: list[FailedUnit] = Field(default_factory=list)
+    skipped_units: list[SkippedUnit] = Field(default_factory=list)
+    truncated: bool = False
+    truncation_reason: str | None = None
+    known_gaps: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check_truncation(self) -> Self:
+        if self.truncated and not self.truncation_reason:
+            raise ValueError("truncation_reason is required when truncated is true")
+        if self.truncation_reason and not self.truncated:
+            raise ValueError("truncation_reason is only allowed when truncated is true")
+        return self
+
+
 class Collection(EntityModel):
     project_id: str = Field(min_length=1)
     source_id: str = Field(min_length=1)  # provider (Source.id)
@@ -99,6 +144,7 @@ class Collection(EntityModel):
     attempts: list[CollectionAttempt] = Field(default_factory=list)
     # derived listing of this acquisition's raws; the authoritative link is RawArtifact.collection_id
     raw_artifact_ids: list[str] = Field(default_factory=list)
+    coverage: CoverageReport | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -117,11 +163,11 @@ class Collection(EntityModel):
 
         status = self.status
         if status is CollectionStatus.REQUESTED:
-            if self.started_at or self.finished_at or self.attempts or self.raw_artifact_ids:
-                raise ValueError("a requested collection has no start, finish, attempts or raw artifacts")
+            if self.started_at or self.finished_at or self.attempts or self.raw_artifact_ids or self.coverage:
+                raise ValueError("a requested collection has no start, finish, attempts, raw artifacts or coverage")
         elif status is CollectionStatus.NOT_ATTEMPTED:
-            if self.started_at or self.attempts or self.raw_artifact_ids:
-                raise ValueError("a not_attempted collection has no start, attempts or raw artifacts")
+            if self.started_at or self.attempts or self.raw_artifact_ids or self.coverage:
+                raise ValueError("a not_attempted collection has no start, attempts, raw artifacts or coverage")
             if self.finished_at is None:
                 raise ValueError("finished_at is required when status is 'not_attempted'")
         elif status is CollectionStatus.ACQUIRING:
@@ -139,6 +185,12 @@ class Collection(EntityModel):
                 raise ValueError(f"a complete collection must end with a successful attempt, got {last.value!r}")
             if status is CollectionStatus.FAILED and last in SUCCESS_OUTCOMES:
                 raise ValueError(f"a failed collection cannot end with a successful attempt ({last.value!r})")
+            if (
+                status is CollectionStatus.COMPLETE
+                and self.coverage is not None
+                and (self.coverage.truncated or self.coverage.failed_units)
+            ):
+                raise ValueError("a complete collection cannot be truncated or have failed units; use 'partial'")
         return self
 
     # -- lifecycle helpers: each returns the next revision (pure; the caller persists it) --
@@ -155,6 +207,9 @@ class Collection(EntityModel):
 
     def add_raw_artifacts(self, raw_artifact_ids: list[str]) -> Self:
         return self._advance(raw_artifact_ids=[*self.raw_artifact_ids, *raw_artifact_ids])
+
+    def set_coverage(self, coverage: CoverageReport) -> Self:
+        return self._advance(coverage=coverage)
 
     def finish(self, status: CollectionStatus, at: UtcDatetime | None = None) -> Self:
         if status not in TERMINAL_STATUSES:

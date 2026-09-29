@@ -5,15 +5,16 @@
 > - **Credenciales:** ninguna credencial externa es requisito actual. Todo collector o adapter se valida primero con fixtures, exports o datos de prueba (`COLLECTOR_ARCHITECTURE.md` §2, principio 8).
 > - **Reuse strategy:** según `REUSE_PLAN.md` (REUSE / ADAPTER / REFACTOR / REWRITE / DO NOT IMPORT / NEW).
 > - **Verification:** `VERIFIED_DOCS` / `VERIFIED_LOCAL` / `VERIFICATION_REQUIRED`.
+> - **ADR-035 (1B.2):** "Website/HTTP" y "Native crawler" son **una sola Source**, `native_crawler` (`SourceType.CRAWLER`), con las capabilities `http.page_fetch`, `crawl.page_inventory`, `crawl.robots` y `crawl.sitemap`. Collector implementado: `NativeCrawler` (solo adquisición; normalizers pendientes de D-1).
 > - **Canonical:** modelos propuestos en `COLLECTOR_ARCHITECTURE.md` §8 (Observation, Collection, RawArtifact, CrawlResource, LinkEdge, Listing, SERP, SERPResult…).
 
 ## 0. Prioridades aprobadas (resumen)
 
 | Source | Capability | Priority | Acquisition method | Fixture possible | Real credentials required |
 |---|---|---:|---|---|---|
-| Website/HTTP | HTTP/page data | P0 | HTTP | Sí | No |
-| Website / HTTP | `http.page_fetch` | URL, user-agent, límites | status, cabeceras (`X-Robots-Tag`, `Link`), redirecciones, HTML | URL × petición | HTML + cabeceras | `CrawlResource`, `Page`, `Observation` (`crawl_observation`) | `HttpFetcher` | `HtmlNormalizer` | **P0** | `parent-workspace-index/src/live_auditor.py`; `ai-seo-toolkit/scripts/lib/common.py` (`fetch_html`) | REFACTOR (`live_auditor`) / REWRITE (`common`) | `VERIFIED_LOCAL` |
-| Native crawler | Crawl | P0 | Internal | Sí | No |
+| Native crawler (`native_crawler`) · `http.page_fetch` | HTTP/page data | P0 | HTTP | Sí | No |
+| Native crawler (`native_crawler`; antes "Website / HTTP") | `http.page_fetch` | URL, user-agent, límites | status, cabeceras (`X-Robots-Tag`, `Link`), redirecciones, HTML | URL × petición | HTML + cabeceras | `CrawlResource`, `Page`, `Observation` (`crawl_observation`) | `NativeCrawler` (implementado, ADR-035) | `HtmlNormalizer` (pendiente) | **P0** | `parent-workspace-index/src/live_auditor.py`; `ai-seo-toolkit/scripts/lib/common.py` (`fetch_html`) | REFACTOR (`live_auditor`) / REWRITE (`common`) | `VERIFIED_LOCAL` |
+| Native crawler (`native_crawler`) · `crawl.*` | Crawl | P0 | Internal | Sí | No |
 | GSC | Search performance | P0 | API/export | Sí | Posteriormente |
 | GA4 | Analytics | P0 | API/export | Sí | Posteriormente |
 | Screaming Frog | Crawl/export | P0 | Export | Sí (exports reales 19.8 gratuita verificados) | No para diseño (licencia de pago no requerida) |
@@ -47,7 +48,7 @@ Esta tabla **no** obliga a disponer hoy de ninguna credencial.
 | Screaming Frog | `crawl.page_inventory`, `crawl.onpage`, `crawl.response` | export Internal → All (CSV UTF-8 con BOM) + metadatos declarados (tipo de export, versión de SF, idioma de la interfaz, zona horaria, config del crawl) | 63 columnas por URL (interfaz ES) | URL × crawl | CSV por export | `CrawlResource`, `Page`, `Observation` (`crawl_observation`) | `ScreamingFrogImport` (import, no API) | `ScreamingFrogNormalizer` (cabeceras **y valores** por idioma; coma decimal; columnas opcionales; hash MD5 con relleno) | **P0** | `scripts/sf/sf_utils.py` (29 de 63 columnas) | REFACTOR (extraer la tabla de mapeo; sin pandas en el paquete) | interfaces ES y EN: `VERIFIED_LOCAL` para SF 19.8 gratuita (exports reales, mapeo 63/63, `SOURCE_INVENTORY.md` A.5.1); otras versiones y licencia de pago: `VERIFICATION_REQUIRED` |
 | Screaming Frog | `crawl.link_graph` | export All Inlinks/Outlinks | aristas origen→destino | arista | CSV | `LinkEdge` | idem | idem | P0 · secundaria | — | NEW | `VERIFICATION_REQUIRED` |
 | Screaming Frog | `crawl.hreflang`, `crawl.structured_data`, `crawl.images` | exports específicos | por URL | URL | CSV | `Page`, `Observation` | idem | idem | P0 · secundaria | — | NEW | `VERIFICATION_REQUIRED` |
-| Native crawler | `crawl.page_inventory` (ligero), `crawl.robots`, `crawl.sitemap` | origin, límites, UA | HTML, cabeceras, sitemap, robots | URL × fetch | HTML/XML/TXT | `CrawlResource`, `Page`, `Observation` | `NativeCrawler` | `HtmlNormalizer`, `SitemapNormalizer`, `RobotsNormalizer` | **P0** | `ai-seo-toolkit/scripts/lib/common.py`; `parent-workspace-index/src/live_auditor.py` | REWRITE (sin robots.txt ni límite de frecuencia) | `VERIFIED_LOCAL` |
+| Native crawler | `crawl.page_inventory` (ligero), `crawl.robots`, `crawl.sitemap` | origin, límites, UA | HTML, cabeceras, sitemap, robots | URL × fetch | HTML/XML/TXT | `CrawlResource`, `Page`, `Observation` | `NativeCrawler` (implementado, ADR-035) | `HtmlNormalizer`, `SitemapNormalizer`, `RobotsNormalizer` (pendientes) | **P0** | `ai-seo-toolkit/scripts/lib/common.py`; `parent-workspace-index/src/live_auditor.py` | REWRITE (sin robots.txt ni límite de frecuencia) | `VERIFIED_LOCAL` |
 | JetOctopus | `crawl.*` | proyecto JetOctopus, crawl | datatables y exports | URL × crawl | CSV/JSON | `CrawlResource`, `Observation` | `JetOctopusImport` o API | `JetOctopusNormalizer` | **P1** | — | NEW | API `VERIFICATION_REQUIRED` |
 | JetOctopus | `log.bot_activity` | logs integrados en JetOctopus | visitas por URL y bot, status servidos, frecuencia | URL × bot × día | CSV/JSON | `Observation` (`log_observation`) | idem | idem | **P1** | — | NEW | capacidades `VERIFIED_DOCS`; acceso por API `VERIFICATION_REQUIRED` |
 | JetOctopus | cruce `index.*` (GSC) | integración GSC | segmentos crawl × GSC | URL | CSV | `Observation` | idem | idem | P1 · secundaria | — | NEW | `VERIFICATION_REQUIRED` |

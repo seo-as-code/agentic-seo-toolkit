@@ -1,0 +1,39 @@
+{
+  "$defs": {
+    "SkipReason": {
+      "description": "Why a unit of an acquisition was deliberately not requested (policy, ADR-035).\n\nA skip is neither a transport failure (``AcquisitionOutcome``) nor a received response.",
+      "enum": [
+        "robots_disallowed",
+        "out_of_scope",
+        "max_pages",
+        "max_depth",
+        "duplicate"
+      ],
+      "title": "SkipReason",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A unit deliberately not requested because of a policy (ADR-035). Not a failure.",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "unit": {
+      "minLength": 1,
+      "title": "Unit",
+      "type": "string"
+    },
+    "reason": {
+      "$ref": "#/$defs/SkipReason"
+    }
+  },
+  "required": [
+    "unit",
+    "reason"
+  ],
+  "title": "SkippedUnit",
+  "type": "object"
+}

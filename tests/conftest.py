@@ -53,6 +53,30 @@ from agentic_seo.storage.filesystem import FilesystemRepository
 FIXTURE = Path(__file__).parent / "fixtures" / "gsc_sample.csv"
 
 
+# -- T-17 (ADR-035): the suite never touches the real network ------------------------------
+
+
+class NetworkDisabledError(RuntimeError):
+    """Raised on any socket connection or DNS lookup during tests. Deliberately not an OSError,
+    so transports cannot mistake it for a transport failure and hide it."""
+
+
+def _no_network(*args, **kwargs):
+    raise NetworkDisabledError("network access is disabled in tests (T-17); use FakeTransport")
+
+
+@pytest.fixture(autouse=True)
+def _block_network(request, monkeypatch):
+    if request.node.get_closest_marker("network") is not None:
+        return  # opt-in real-network integration test (skipped unless explicitly enabled)
+    import socket
+
+    monkeypatch.setattr(socket.socket, "connect", _no_network)
+    monkeypatch.setattr(socket.socket, "connect_ex", _no_network)
+    monkeypatch.setattr(socket, "create_connection", _no_network)
+    monkeypatch.setattr(socket, "getaddrinfo", _no_network)
+
+
 @dataclass
 class SliceResult:
     settings: Settings
