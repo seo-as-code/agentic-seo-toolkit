@@ -1,0 +1,633 @@
+{
+  "$defs": {
+    "CrawlRole": {
+      "description": "Why a URL was requested during a crawl acquisition (ADR-035 raw ``metadata.role``).",
+      "enum": [
+        "page",
+        "robots",
+        "sitemap"
+      ],
+      "title": "CrawlRole",
+      "type": "string"
+    },
+    "DocumentStatus": {
+      "description": "Why an ``HtmlDocument`` does or does not exist for a ``CrawlResource`` (ADR-036).\n\nIndependent of the HTTP status: a 404 with an HTML body is ``extracted``.",
+      "enum": [
+        "extracted",
+        "not_html",
+        "media_type_undeclared",
+        "no_body",
+        "undecodable",
+        "not_supported"
+      ],
+      "title": "DocumentStatus",
+      "type": "string"
+    },
+    "FieldUnavailability": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "availability": {
+          "$ref": "#/$defs/Unavailability"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnavailableReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "availability"
+      ],
+      "title": "FieldUnavailability",
+      "type": "object"
+    },
+    "HttpResponseFacts": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status_code": {
+          "maximum": 599,
+          "minimum": 100,
+          "title": "Status Code",
+          "type": "integer"
+        },
+        "reason_phrase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason Phrase"
+        },
+        "http_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Http Version"
+        },
+        "media_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Media Type"
+        },
+        "charset": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Charset"
+        },
+        "location_raw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location Raw"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "x_robots_tag": {
+          "items": {
+            "$ref": "#/$defs/RobotsDirectives"
+          },
+          "title": "X Robots Tag",
+          "type": "array"
+        },
+        "link_header": {
+          "items": {
+            "$ref": "#/$defs/LinkHeaderEntry"
+          },
+          "title": "Link Header",
+          "type": "array"
+        },
+        "last_modified_raw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Modified Raw"
+        },
+        "last_modified": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Modified"
+        },
+        "content_encoding": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Encoding"
+        },
+        "body_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body Sha256"
+        },
+        "body_size": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body Size"
+        },
+        "body_truncated": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body Truncated"
+        }
+      },
+      "required": [
+        "status_code"
+      ],
+      "title": "HttpResponseFacts",
+      "type": "object"
+    },
+    "LinkHeaderEntry": {
+      "additionalProperties": false,
+      "description": "One entry of an HTTP ``Link`` header (RFC 8288), e.g. ``<…>; rel=\"canonical\"``.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/UrlReference"
+        },
+        "rel": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rel",
+          "type": "array"
+        },
+        "hreflang": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hreflang"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "title": "LinkHeaderEntry",
+      "type": "object"
+    },
+    "ProducerType": {
+      "description": "Origin: who produced an object (ADR-014).",
+      "enum": [
+        "collector",
+        "normalizer",
+        "analyzer",
+        "rule",
+        "llm",
+        "human",
+        "agent",
+        "reporter"
+      ],
+      "title": "ProducerType",
+      "type": "string"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "description": "Where an object comes from (ADR-005, ADR-026, ADR-033).\n\n- ``source_ids``: providers (``Source.id``) the object's data comes from.\n- ``collection_ids``: acquisitions (``Collection.id``) involved.\n- ``raw_artifact_ids``: physical artifacts (``RawArtifact.id``) involved.\n- ``run_id``: the analysis run. ``None`` for acquisition objects (RawArtifact and\n  normalized data), which belong to a Collection, not to a Run.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "collection_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Collection Ids",
+          "type": "array"
+        },
+        "raw_artifact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Raw Artifact Ids",
+          "type": "array"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Id"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/TransformationStep"
+          },
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "title": "Provenance",
+      "type": "object"
+    },
+    "RobotsDirectives": {
+      "additionalProperties": false,
+      "description": "Directives from one ``<meta name=…>`` robots tag or one ``X-Robots-Tag`` value.\n\n``bot`` is ``None`` for the generic form (``name=\"robots\"`` / no user-agent prefix). Directives\nare lower-cased tokens as written (``noindex``, ``max-snippet:10``); never interpreted here.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "bot": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bot"
+        },
+        "directives": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Directives",
+          "type": "array"
+        }
+      },
+      "title": "RobotsDirectives",
+      "type": "object"
+    },
+    "TransformationStep": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step_id": {
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        },
+        "producer_type": {
+          "$ref": "#/$defs/ProducerType"
+        },
+        "producer_id": {
+          "minLength": 1,
+          "title": "Producer Id",
+          "type": "string"
+        },
+        "producer_version": {
+          "minLength": 1,
+          "title": "Producer Version",
+          "type": "string"
+        },
+        "input_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Input Ids",
+          "type": "array"
+        },
+        "input_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Hash"
+        },
+        "output_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Output Ids",
+          "type": "array"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        },
+        "executed_at": {
+          "format": "date-time",
+          "title": "Executed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "producer_type",
+        "producer_id",
+        "producer_version",
+        "executed_at"
+      ],
+      "title": "TransformationStep",
+      "type": "object"
+    },
+    "Unavailability": {
+      "description": "Why a normalized field is not authoritative (ADR-036).\n\nExactly the two ADR-028 ``DataAvailability`` values with their approved meaning; this is\n**not** ``DataAvailability`` (deferred to ``Observation``).",
+      "enum": [
+        "not_supported",
+        "not_available"
+      ],
+      "title": "Unavailability",
+      "type": "string"
+    },
+    "UnavailableReason": {
+      "description": "Closed reasons for ``Unavailability.NOT_AVAILABLE`` (ADR-036).",
+      "enum": [
+        "body_truncated",
+        "body_undecodable",
+        "source_truncated",
+        "feature_disabled"
+      ],
+      "title": "UnavailableReason",
+      "type": "string"
+    },
+    "UrlReference": {
+      "additionalProperties": false,
+      "description": "A URL as written by the source (``raw``) and its normalized form (``url``; ``None`` if not http(s)).",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "title": "UrlReference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "revision": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "url": {
+      "minLength": 1,
+      "title": "Url",
+      "type": "string"
+    },
+    "url_raw": {
+      "minLength": 1,
+      "title": "Url Raw",
+      "type": "string"
+    },
+    "source_id": {
+      "minLength": 1,
+      "title": "Source Id",
+      "type": "string"
+    },
+    "collection_id": {
+      "minLength": 1,
+      "title": "Collection Id",
+      "type": "string"
+    },
+    "raw_artifact_id": {
+      "minLength": 1,
+      "title": "Raw Artifact Id",
+      "type": "string"
+    },
+    "locator": {
+      "default": "",
+      "title": "Locator",
+      "type": "string"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "role": {
+      "$ref": "#/$defs/CrawlRole"
+    },
+    "discovery_depth": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Discovery Depth"
+    },
+    "depth_semantics": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Depth Semantics"
+    },
+    "response": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HttpResponseFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "no_response": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "No Response"
+    },
+    "document_status": {
+      "$ref": "#/$defs/DocumentStatus"
+    },
+    "unavailable": {
+      "additionalProperties": {
+        "$ref": "#/$defs/FieldUnavailability"
+      },
+      "title": "Unavailable",
+      "type": "object"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    }
+  },
+  "required": [
+    "id",
+    "url",
+    "url_raw",
+    "source_id",
+    "collection_id",
+    "raw_artifact_id",
+    "observed_at",
+    "role",
+    "document_status",
+    "provenance"
+  ],
+  "title": "CrawlResource",
+  "type": "object"
+}

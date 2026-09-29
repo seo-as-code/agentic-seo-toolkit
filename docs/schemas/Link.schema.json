@@ -1,0 +1,74 @@
+{
+  "additionalProperties": false,
+  "description": "One URL reference occurrence in a document (``<a>``, ``<area>`` or a relevant ``<link>``).",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "href_raw": {
+      "minLength": 1,
+      "title": "Href Raw",
+      "type": "string"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Url"
+    },
+    "tag": {
+      "enum": [
+        "a",
+        "area",
+        "link"
+      ],
+      "title": "Tag",
+      "type": "string"
+    },
+    "attribute": {
+      "const": "href",
+      "default": "href",
+      "title": "Attribute",
+      "type": "string"
+    },
+    "rel": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Rel",
+      "type": "array"
+    },
+    "anchor_text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Anchor Text"
+    },
+    "ordinal": {
+      "minimum": 0,
+      "title": "Ordinal",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "href_raw",
+    "tag",
+    "ordinal"
+  ],
+  "title": "Link",
+  "type": "object"
+}

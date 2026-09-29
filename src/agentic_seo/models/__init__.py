@@ -21,13 +21,24 @@ from agentic_seo.models.collection import (
     check_collection_revision,
     compute_request_fingerprint,
 )
+from agentic_seo.models.crawl import (
+    CrawlResource,
+    FieldUnavailability,
+    Heading,
+    HreflangAlternate,
+    HtmlDocument,
+    HttpResponseFacts,
+    Link,
+    LinkHeaderEntry,
+    RobotsDirectives,
+    UrlReference,
+)
 from agentic_seo.models.diagnosis import Diagnosis
 from agentic_seo.models.entity import Entity, EntityRelationship
 from agentic_seo.models.experiment import ArmSpec, Experiment, ExperimentResult
 from agentic_seo.models.finding import Finding
 from agentic_seo.models.llm import LLMCall
 from agentic_seo.models.metric import Metric, Period
-from agentic_seo.models.page import Page
 from agentic_seo.models.project import Project
 from agentic_seo.models.provenance import (
     Evidence,
@@ -35,6 +46,7 @@ from agentic_seo.models.provenance import (
     Provenance,
     TransformationStep,
     compose_provenance,
+    semantically_equal,
 )
 from agentic_seo.models.raw_artifact import RawArtifact
 from agentic_seo.models.recommendation import Outcome, Recommendation, ValidationPlan
@@ -53,8 +65,9 @@ ENTITY_MODELS: tuple[type[EntityModel], ...] = (
     RawArtifact,
     Evidence,
     Metric,
-    Page,
     SearchPerformance,
+    CrawlResource,
+    HtmlDocument,
     AnalyticsData,
     Entity,
     AIVisibilityObservation,
@@ -73,6 +86,14 @@ VALUE_OBJECT_MODELS: tuple[type[ValueObject], ...] = (
     CoverageReport,
     FailedUnit,
     SkippedUnit,
+    FieldUnavailability,
+    UrlReference,
+    RobotsDirectives,
+    LinkHeaderEntry,
+    HttpResponseFacts,
+    Heading,
+    HreflangAlternate,
+    Link,
     Provenance,
     TransformationStep,
     ValidationPlan,
@@ -110,6 +131,7 @@ __all__ = [
     "Collection",
     "CollectionAttempt",
     "CoverageReport",
+    "CrawlResource",
     "Diagnosis",
     "Entity",
     "EntityMention",
@@ -121,17 +143,24 @@ __all__ = [
     "Experiment",
     "ExperimentResult",
     "FailedUnit",
+    "FieldUnavailability",
     "Finding",
+    "Heading",
+    "HreflangAlternate",
+    "HtmlDocument",
+    "HttpResponseFacts",
     "LLMCall",
+    "Link",
+    "LinkHeaderEntry",
     "Metric",
     "Outcome",
-    "Page",
     "PendingAction",
     "Period",
     "Project",
     "Provenance",
     "RawArtifact",
     "Recommendation",
+    "RobotsDirectives",
     "Run",
     "SearchPerformance",
     "SkippedUnit",
@@ -140,6 +169,7 @@ __all__ = [
     "ToolResult",
     "ToolSpec",
     "TransformationStep",
+    "UrlReference",
     "ValidationPlan",
     "ValueObject",
     "WorkflowState",
@@ -148,6 +178,7 @@ __all__ = [
     "compute_request_fingerprint",
     "new_id",
     "pin",
+    "semantically_equal",
     "split_pinned_ref",
     "utc_now",
 ]

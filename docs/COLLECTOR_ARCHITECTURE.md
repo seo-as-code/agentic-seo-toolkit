@@ -27,7 +27,7 @@ SOURCE → COLLECTION → RAW DATA → NORMALIZED DATA → OBSERVATION / MEASURE
 | **Capability** | Tipo de dato que una fuente sabe aportar (`search.performance`, `serp.snapshot`, `crawl.page_inventory`…) | ¿qué tipo de dato es? | no existe | catálogo estático (§3) |
 | **Collection** | Una ejecución concreta de adquisición: una fuente, una capability, un conjunto de parámetros, un resultado de cobertura | ¿qué se pidió, cuándo, con qué parámetros y qué pasó? | no existe; parte está en `Run` y parte en `Source` | nueva entidad `Collection` (§4) |
 | **Raw Data** | Bytes originales (respuesta de API, CSV exportado, HTML) inmutables y con hash | ¿qué respondió exactamente? | entidad `Source` (`raw_location`, `raw_hash`) | **implementado (ADR-033):** entidad **`RawArtifact`** en `collections/<collection_id>/raw/`; los campos físicos de la antigua `Source` pasaron aquí |
-| **Normalized Data** | Representación canónica, determinista a partir del raw | ¿qué significa en nuestro modelo? | `SearchPerformance`, `AnalyticsData`, `Page` | + `SERP`, `SERPResult`, `CrawlResource`… (§8) |
+| **Normalized Data** | Representación canónica, determinista a partir del raw | ¿qué significa en nuestro modelo? | `SearchPerformance`, `AnalyticsData`, `CrawlResource`, `HtmlDocument` (ADR-036) | + `SERP`, `SERPResult`… (§8) |
 | **Observation / Measurement** | Hecho observado o calculado sobre un sujeto (URL, query, dominio, entidad) con su **disponibilidad** | ¿qué se observó y con qué fiabilidad? | `Metric` (solo `float`) | `Observation` como abstracción general; **`Metric` se conserva** como concepto especializado (§8.3, ADR-029) |
 | **Evidence** | Puntero a una observación que puede respaldar o contradecir una afirmación | ¿en qué se apoya la afirmación? | `Evidence` | sin cambios de concepto; `observation_id` en lugar de solo `metric_id` |
 | **Finding** | Condición detectada por una regla | ¿qué está pasando? | `Finding` | sin cambios |
@@ -40,7 +40,7 @@ Ejemplos de trazabilidad completa:
 Screaming Frog (Source) · crawl.page_inventory (Capability)
   → Collection col_… (export "internal_html", 2026-10-01, SF versión X, config de crawl hash H)
   → RawArtifact (CSV, sha256)
-  → CrawlResource / Page (normalized)
+  → CrawlResource / HtmlDocument (normalized, ADR-036)
   → Observation: status_code=404 en URL u, observado como destino de un enlace interno desde v
   → Evidence (nature=observational, origin=normalizer)
   → Finding TECH.BROKEN_INTERNAL_LINK → Diagnosis → Recommendation
@@ -427,7 +427,9 @@ Detalle en `COMPETITOR_MODEL.md`. `CompetitorObservation` **no** es un modelo ap
   vista on-page de un `CrawlResource` HTML.
 - Los logs **no** necesitan entidad propia: son `Observation`s agregadas (hits por URL, bot,
   día y status) con `measurement_kind = log_observation`. Las líneas de log crudas se quedan en raw.
-- **Decisión pendiente D-1:** si `CrawlResource` sustituye a `Page` o conviven. Sigue abierta tras la 1B.2
+- **D-1 decidida en ADR-036 (1B.3a):** `CrawlResource` + `HtmlDocument` (+ `Link`); `LinkEdge` es análisis
+  (no se persiste); el modelo `Page` queda sustituido por `HtmlDocument` para los snapshots de crawl.
+- *(Histórico)* Decisión pendiente D-1: si `CrawlResource` sustituye a `Page` o conviven. Sigue abierta tras la 1B.2
   (ADR-035, solo adquisición); se decide antes de la 1B.3, porque afecta también a Screaming Frog.
 
 ### 8.7 Local y entidades: `Listing` (a decidir)

@@ -128,7 +128,7 @@ No se han creado credenciales ni añadido secretos. Ninguna API externa es depen
 2. **ADR-032 diferida:** JSONL por entidad no escalará a GSC, SERPs ni crawls grandes (riesgo aceptado).
 3. **Observation frente a Metric:** el mecanismo concreto (especialización, vista o catálogo) se decide al implementarla.
 4. **Papel final de `SourceType`** frente al catálogo de fuentes (ADR-027): por concretar.
-5. **Decisiones D-1…D-4** abiertas (`CrawlResource` frente a `Page`, `Listing`, Public Suffix List, proveedor de Web Search).
+5. **Decisiones D-1…D-4** abiertas (`CrawlResource` frente a `Page`, `Listing`, Public Suffix List, proveedor de Web Search). D-1 decidida después en ADR-036.
 6. **Umbrales de competidores:** sin valores productivos; requieren experimentos y gold sets.
 7. **Deudas heredadas de la Fase 0:** `code_version` sin git SHA; escala del storage; validación en dos niveles (ADR-020).
 8. **Screaming Frog:** solo Internal → All verificado; `Muy difícil`↔`Very Hard` y la unidad de `Response Time` sin confirmar.
@@ -139,4 +139,5 @@ No se han creado credenciales ni añadido secretos. Ninguna API externa es depen
 
 **Phase 1B.1 — Collection / RawArtifact / Acquisition Infrastructure: cerrada** (ADR-034; aclaraciones
 C-A…C-H decididas por el usuario antes de implementar). **Phase 1B.2 — Website / HTTP + Native Crawler:
-cerrada** (ADR-035). Siguiente: **Phase 1B.3 — Screaming Frog**, con D-1 decidida antes. Roadmap en `ROADMAP.md`.
+cerrada** (ADR-035). **Phase 1B.3a — Crawl Normalization: cerrada** (ADR-036, ADR-037). Siguiente: **Phase 1B.3b —
+Screaming Frog**. Roadmap en `ROADMAP.md`.

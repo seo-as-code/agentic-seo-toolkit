@@ -1,0 +1,559 @@
+{
+  "$defs": {
+    "FieldUnavailability": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "availability": {
+          "$ref": "#/$defs/Unavailability"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnavailableReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "availability"
+      ],
+      "title": "FieldUnavailability",
+      "type": "object"
+    },
+    "Heading": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "level": {
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Level",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "text"
+      ],
+      "title": "Heading",
+      "type": "object"
+    },
+    "HreflangAlternate": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "hreflang": {
+          "minLength": 1,
+          "title": "Hreflang",
+          "type": "string"
+        },
+        "href": {
+          "$ref": "#/$defs/UrlReference"
+        }
+      },
+      "required": [
+        "hreflang",
+        "href"
+      ],
+      "title": "HreflangAlternate",
+      "type": "object"
+    },
+    "Link": {
+      "additionalProperties": false,
+      "description": "One URL reference occurrence in a document (``<a>``, ``<area>`` or a relevant ``<link>``).",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "href_raw": {
+          "minLength": 1,
+          "title": "Href Raw",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "tag": {
+          "enum": [
+            "a",
+            "area",
+            "link"
+          ],
+          "title": "Tag",
+          "type": "string"
+        },
+        "attribute": {
+          "const": "href",
+          "default": "href",
+          "title": "Attribute",
+          "type": "string"
+        },
+        "rel": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rel",
+          "type": "array"
+        },
+        "anchor_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anchor Text"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "href_raw",
+        "tag",
+        "ordinal"
+      ],
+      "title": "Link",
+      "type": "object"
+    },
+    "ProducerType": {
+      "description": "Origin: who produced an object (ADR-014).",
+      "enum": [
+        "collector",
+        "normalizer",
+        "analyzer",
+        "rule",
+        "llm",
+        "human",
+        "agent",
+        "reporter"
+      ],
+      "title": "ProducerType",
+      "type": "string"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "description": "Where an object comes from (ADR-005, ADR-026, ADR-033).\n\n- ``source_ids``: providers (``Source.id``) the object's data comes from.\n- ``collection_ids``: acquisitions (``Collection.id``) involved.\n- ``raw_artifact_ids``: physical artifacts (``RawArtifact.id``) involved.\n- ``run_id``: the analysis run. ``None`` for acquisition objects (RawArtifact and\n  normalized data), which belong to a Collection, not to a Run.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "collection_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Collection Ids",
+          "type": "array"
+        },
+        "raw_artifact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Raw Artifact Ids",
+          "type": "array"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Id"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/TransformationStep"
+          },
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "title": "Provenance",
+      "type": "object"
+    },
+    "RenderMode": {
+      "enum": [
+        "raw_html",
+        "rendered_dom"
+      ],
+      "title": "RenderMode",
+      "type": "string"
+    },
+    "RobotsDirectives": {
+      "additionalProperties": false,
+      "description": "Directives from one ``<meta name=…>`` robots tag or one ``X-Robots-Tag`` value.\n\n``bot`` is ``None`` for the generic form (``name=\"robots\"`` / no user-agent prefix). Directives\nare lower-cased tokens as written (``noindex``, ``max-snippet:10``); never interpreted here.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "bot": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bot"
+        },
+        "directives": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Directives",
+          "type": "array"
+        }
+      },
+      "title": "RobotsDirectives",
+      "type": "object"
+    },
+    "TransformationStep": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step_id": {
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        },
+        "producer_type": {
+          "$ref": "#/$defs/ProducerType"
+        },
+        "producer_id": {
+          "minLength": 1,
+          "title": "Producer Id",
+          "type": "string"
+        },
+        "producer_version": {
+          "minLength": 1,
+          "title": "Producer Version",
+          "type": "string"
+        },
+        "input_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Input Ids",
+          "type": "array"
+        },
+        "input_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Hash"
+        },
+        "output_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Output Ids",
+          "type": "array"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        },
+        "executed_at": {
+          "format": "date-time",
+          "title": "Executed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "producer_type",
+        "producer_id",
+        "producer_version",
+        "executed_at"
+      ],
+      "title": "TransformationStep",
+      "type": "object"
+    },
+    "Unavailability": {
+      "description": "Why a normalized field is not authoritative (ADR-036).\n\nExactly the two ADR-028 ``DataAvailability`` values with their approved meaning; this is\n**not** ``DataAvailability`` (deferred to ``Observation``).",
+      "enum": [
+        "not_supported",
+        "not_available"
+      ],
+      "title": "Unavailability",
+      "type": "string"
+    },
+    "UnavailableReason": {
+      "description": "Closed reasons for ``Unavailability.NOT_AVAILABLE`` (ADR-036).",
+      "enum": [
+        "body_truncated",
+        "body_undecodable",
+        "source_truncated",
+        "feature_disabled"
+      ],
+      "title": "UnavailableReason",
+      "type": "string"
+    },
+    "UrlReference": {
+      "additionalProperties": false,
+      "description": "A URL as written by the source (``raw``) and its normalized form (``url``; ``None`` if not http(s)).",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "title": "UrlReference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "revision": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "resource_id": {
+      "minLength": 1,
+      "title": "Resource Id",
+      "type": "string"
+    },
+    "source_id": {
+      "minLength": 1,
+      "title": "Source Id",
+      "type": "string"
+    },
+    "collection_id": {
+      "minLength": 1,
+      "title": "Collection Id",
+      "type": "string"
+    },
+    "raw_artifact_id": {
+      "minLength": 1,
+      "title": "Raw Artifact Id",
+      "type": "string"
+    },
+    "render_mode": {
+      "$ref": "#/$defs/RenderMode"
+    },
+    "titles": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Titles",
+      "type": "array"
+    },
+    "meta_descriptions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Meta Descriptions",
+      "type": "array"
+    },
+    "meta_robots": {
+      "items": {
+        "$ref": "#/$defs/RobotsDirectives"
+      },
+      "title": "Meta Robots",
+      "type": "array"
+    },
+    "canonicals": {
+      "items": {
+        "$ref": "#/$defs/UrlReference"
+      },
+      "title": "Canonicals",
+      "type": "array"
+    },
+    "hreflang": {
+      "items": {
+        "$ref": "#/$defs/HreflangAlternate"
+      },
+      "title": "Hreflang",
+      "type": "array"
+    },
+    "headings": {
+      "items": {
+        "$ref": "#/$defs/Heading"
+      },
+      "title": "Headings",
+      "type": "array"
+    },
+    "html_lang": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Html Lang"
+    },
+    "base_href": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UrlReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "meta_refresh": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Meta Refresh"
+    },
+    "rel_next": {
+      "items": {
+        "$ref": "#/$defs/UrlReference"
+      },
+      "title": "Rel Next",
+      "type": "array"
+    },
+    "rel_prev": {
+      "items": {
+        "$ref": "#/$defs/UrlReference"
+      },
+      "title": "Rel Prev",
+      "type": "array"
+    },
+    "amphtml": {
+      "items": {
+        "$ref": "#/$defs/UrlReference"
+      },
+      "title": "Amphtml",
+      "type": "array"
+    },
+    "links": {
+      "items": {
+        "$ref": "#/$defs/Link"
+      },
+      "title": "Links",
+      "type": "array"
+    },
+    "unavailable": {
+      "additionalProperties": {
+        "$ref": "#/$defs/FieldUnavailability"
+      },
+      "title": "Unavailable",
+      "type": "object"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    }
+  },
+  "required": [
+    "id",
+    "resource_id",
+    "source_id",
+    "collection_id",
+    "raw_artifact_id",
+    "render_mode",
+    "provenance"
+  ],
+  "title": "HtmlDocument",
+  "type": "object"
+}

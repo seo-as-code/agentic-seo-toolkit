@@ -1,0 +1,285 @@
+{
+  "$defs": {
+    "LinkHeaderEntry": {
+      "additionalProperties": false,
+      "description": "One entry of an HTTP ``Link`` header (RFC 8288), e.g. ``<…>; rel=\"canonical\"``.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/UrlReference"
+        },
+        "rel": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rel",
+          "type": "array"
+        },
+        "hreflang": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hreflang"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "title": "LinkHeaderEntry",
+      "type": "object"
+    },
+    "RobotsDirectives": {
+      "additionalProperties": false,
+      "description": "Directives from one ``<meta name=…>`` robots tag or one ``X-Robots-Tag`` value.\n\n``bot`` is ``None`` for the generic form (``name=\"robots\"`` / no user-agent prefix). Directives\nare lower-cased tokens as written (``noindex``, ``max-snippet:10``); never interpreted here.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "bot": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bot"
+        },
+        "directives": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Directives",
+          "type": "array"
+        }
+      },
+      "title": "RobotsDirectives",
+      "type": "object"
+    },
+    "UrlReference": {
+      "additionalProperties": false,
+      "description": "A URL as written by the source (``raw``) and its normalized form (``url``; ``None`` if not http(s)).",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "title": "UrlReference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status_code": {
+      "maximum": 599,
+      "minimum": 100,
+      "title": "Status Code",
+      "type": "integer"
+    },
+    "reason_phrase": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason Phrase"
+    },
+    "http_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Http Version"
+    },
+    "media_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Media Type"
+    },
+    "charset": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Charset"
+    },
+    "location_raw": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Location Raw"
+    },
+    "location": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Location"
+    },
+    "x_robots_tag": {
+      "items": {
+        "$ref": "#/$defs/RobotsDirectives"
+      },
+      "title": "X Robots Tag",
+      "type": "array"
+    },
+    "link_header": {
+      "items": {
+        "$ref": "#/$defs/LinkHeaderEntry"
+      },
+      "title": "Link Header",
+      "type": "array"
+    },
+    "last_modified_raw": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Modified Raw"
+    },
+    "last_modified": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Modified"
+    },
+    "content_encoding": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Content Encoding"
+    },
+    "body_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Body Sha256"
+    },
+    "body_size": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Body Size"
+    },
+    "body_truncated": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Body Truncated"
+    }
+  },
+  "required": [
+    "status_code"
+  ],
+  "title": "HttpResponseFacts",
+  "type": "object"
+}

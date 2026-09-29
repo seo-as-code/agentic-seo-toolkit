@@ -50,6 +50,7 @@ from agentic_seo.models import (
     WorkflowState,
     check_collection_revision,
     new_id,
+    semantically_equal,
     utc_now,
 )
 from agentic_seo.models.enums import CollectionStatus, ProducerType
@@ -84,6 +85,10 @@ class LifecycleError(StorageError):
 
 class IntegrityError(StorageError):
     """Raw bytes on disk do not match the RawArtifact's hash, size or location."""
+
+
+class IdempotencyConflictError(IntegrityError):
+    """An idempotent write found the same id and revision stored with different content (ADR-037)."""
 
 
 def sha256_bytes(content: bytes) -> str:
@@ -147,6 +152,29 @@ class FilesystemRepository:
         with path.open("a", encoding="utf-8") as fh:
             fh.write(obj.model_dump_json() + "\n")
         return obj.id
+
+    def put_idempotent(self, obj: EntityModel) -> str:
+        """Opt-in idempotent write for deterministic producers (ADR-037). ``put`` is unchanged.
+
+        - ``obj.revision`` not stored yet and equal to ``last + 1`` (``1`` for an unknown id) →
+          normal ``put`` (all checks, append-only);
+        - ``obj.revision`` already stored → the stored line is re-validated into the model and
+          compared with ``semantically_equal`` (only execution metadata such as
+          ``TransformationStep.executed_at`` is ignored): equal → no-op; different →
+          ``IdempotencyConflictError``;
+        - anything else → ``RevisionConflictError``, as ``put``.
+        """
+        existing = self._read_lines(self._object_path(type(obj), obj.id))
+        if 1 <= obj.revision <= len(existing):
+            stored = type(obj).model_validate_json(existing[obj.revision - 1])
+            if stored.revision != obj.revision:
+                raise StorageError(f"{type(obj).__name__} {obj.id}: stored line holds revision {stored.revision}")
+            if semantically_equal(stored, obj):
+                return obj.id
+            raise IdempotencyConflictError(
+                f"{type(obj).__name__} {obj.id} revision {obj.revision} already exists with different content"
+            )
+        return self.put(obj)
 
     def get(self, model: type[E], id: str, revision: int | None = None) -> E:
         lines = self._read_lines(self._object_path(model, id))

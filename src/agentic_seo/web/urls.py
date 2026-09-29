@@ -82,7 +82,11 @@ def _host(parts: SplitResult) -> str | None:
 
 
 def normalize_url(url: str, base: str | None = None) -> str | None:
-    """Canonical form of ``url`` for crawl deduplication, or ``None`` if it cannot be crawled."""
+    """Normalized URL (the technical join and deduplication key), or ``None`` if not crawlable.
+
+    Not a *canonical URL*: in this project "canonical" means only the ``rel=canonical`` SEO signal
+    (ADR-036, I-2).
+    """
     raw = url.strip()
     if not raw:
         return None

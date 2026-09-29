@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from pydantic import Field, JsonValue, model_validator
+from pydantic import BaseModel, Field, JsonValue, model_validator
 
 from agentic_seo.models.base import EntityModel, UtcDatetime, ValueObject
 from agentic_seo.models.enums import EvidenceNature, EvidencePolarity, ProducerType
@@ -91,6 +91,38 @@ def compose_provenance(
         run_id=result_run,
         steps=steps,
     )
+
+
+EXECUTION_METADATA: dict[type[BaseModel], frozenset[str]] = {TransformationStep: frozenset({"executed_at"})}
+"""Fields that record *when* something ran, not *what* it produced (ADR-036 I-12, ADR-037).
+
+They are the only fields excluded from semantic equality. Nothing else in provenance is
+excluded: step ids, producers, versions, inputs, outputs and parameters all count.
+"""
+
+
+def semantic_view(value: Any) -> Any:
+    """Comparable view of a model tree without execution metadata (ADR-037).
+
+    Models become ``(type name, {field: view})``; lists and dicts are walked; everything else is
+    returned as is. Only the fields listed in ``EXECUTION_METADATA`` are dropped.
+    """
+    if isinstance(value, BaseModel):
+        excluded = EXECUTION_METADATA.get(type(value), frozenset())
+        fields = {
+            name: semantic_view(getattr(value, name)) for name in type(value).model_fields if name not in excluded
+        }
+        return (type(value).__name__, fields)
+    if isinstance(value, list | tuple):
+        return [semantic_view(item) for item in value]
+    if isinstance(value, dict):
+        return {key: semantic_view(item) for key, item in value.items()}
+    return value
+
+
+def semantically_equal(a: BaseModel, b: BaseModel) -> bool:
+    """True if ``a`` and ``b`` differ at most in execution metadata (ADR-037)."""
+    return bool(semantic_view(a) == semantic_view(b))
 
 
 _EVIDENCE_ORIGINS = {

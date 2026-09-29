@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import uuid
 from datetime import UTC, datetime
@@ -61,6 +62,17 @@ def utc_now() -> datetime:
 def new_id(prefix: str) -> str:
     """Stable identifier: ``<prefix>_<uuid4 hex>``."""
     return f"{prefix}_{uuid.uuid4().hex}"
+
+
+def deterministic_id(prefix: str, *parts: str) -> str:
+    """Deterministic identifier: ``<prefix>_<first 32 hex of sha256(parts)>`` (ADR-036, I-12).
+
+    Parts are joined with an unambiguous separator (NUL), so ``("ab", "c")`` and ``("a", "bc")``
+    never collide. Only declared inputs may be passed: no timestamps, random values or
+    environment state.
+    """
+    digest = hashlib.sha256("\x00".join(parts).encode("utf-8")).hexdigest()
+    return f"{prefix}_{digest[:32]}"
 
 
 def pin(entity_id: str, revision: int) -> str:

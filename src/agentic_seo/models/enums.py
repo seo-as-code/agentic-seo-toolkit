@@ -169,3 +169,50 @@ class SkipReason(StrEnum):
     MAX_PAGES = "max_pages"
     MAX_DEPTH = "max_depth"
     DUPLICATE = "duplicate"
+
+
+class CrawlRole(StrEnum):
+    """Why a URL was requested during a crawl acquisition (ADR-035 raw ``metadata.role``)."""
+
+    PAGE = "page"
+    ROBOTS = "robots"
+    SITEMAP = "sitemap"
+
+
+class DocumentStatus(StrEnum):
+    """Why an ``HtmlDocument`` does or does not exist for a ``CrawlResource`` (ADR-036).
+
+    Independent of the HTTP status: a 404 with an HTML body is ``extracted``.
+    """
+
+    EXTRACTED = "extracted"
+    NOT_HTML = "not_html"  # declared media type is not HTML
+    MEDIA_TYPE_UNDECLARED = "media_type_undeclared"  # no Content-Type; no content sniffing
+    NO_BODY = "no_body"  # empty body, or no response at all
+    UNDECODABLE = "undecodable"  # Content-Encoding could not be decoded within bounds
+    NOT_SUPPORTED = "not_supported"  # the source provides no representation for this resource
+
+
+class RenderMode(StrEnum):
+    RAW_HTML = "raw_html"
+    RENDERED_DOM = "rendered_dom"
+
+
+class Unavailability(StrEnum):
+    """Why a normalized field is not authoritative (ADR-036).
+
+    Exactly the two ADR-028 ``DataAvailability`` values with their approved meaning; this is
+    **not** ``DataAvailability`` (deferred to ``Observation``).
+    """
+
+    NOT_SUPPORTED = "not_supported"  # the source never provides the field
+    NOT_AVAILABLE = "not_available"  # the source could, but this acquisition cannot tell the full value
+
+
+class UnavailableReason(StrEnum):
+    """Closed reasons for ``Unavailability.NOT_AVAILABLE`` (ADR-036)."""
+
+    BODY_TRUNCATED = "body_truncated"
+    BODY_UNDECODABLE = "body_undecodable"
+    SOURCE_TRUNCATED = "source_truncated"
+    FEATURE_DISABLED = "feature_disabled"

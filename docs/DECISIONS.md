@@ -7,7 +7,9 @@ Estado:
 - ADR-032: **diferida**;
 - ADR-033: **aceptada e implementada** (migración previa a la Fase 1B.1);
 - ADR-034: **aceptada e implementada** (infraestructura de adquisición, Fase 1B.1). Implementa parte de ADR-025, ADR-026 y ADR-028;
-- ADR-035: **aceptada e implementada** (Website/HTTP + native crawler, Fase 1B.2).
+- ADR-035: **aceptada e implementada** (Website/HTTP + native crawler, Fase 1B.2);
+- ADR-036: **aceptada con enmienda e implementada** (modelo normalizado de crawl, D-1, Fase 1B.3a);
+- ADR-037: **aceptada e implementada** (escritura idempotente en storage, Fase 1B.3a).
 
 ---
 
@@ -266,7 +268,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - `Provenance` gana `collection_ids` y `raw_artifact_ids`, y `run_id` pasa a opcional (implementación parcial de ADR-026, la estrictamente necesaria para esta migración);
   - `AuditReport` fija `source_ids` (proveedores), `collection_ids` y `raw_artifact_ids`;
   - el `ReportAssembler` comprueba el linaje de adquisición completo;
-  - los normalizados, `Page` y `AIVisibilityObservation` ganan `raw_artifact_id`; `Evidence` gana `raw_artifact_id` opcional;
+  - los normalizados, `Page` y `AIVisibilityObservation` ganan `raw_artifact_id`; `Evidence` gana `raw_artifact_id` opcional (nota posterior: `Page` sustituido por `HtmlDocument` en ADR-036);
   - `WorkflowState.available_source_ids` → `available_collection_ids`;
   - `Collector.collect(project, collection) -> list[RawArtifact]`; `Normalizer.normalize(artifact: RawArtifact)`;
   - `ingest_file(path, *, collection=...) -> RawArtifact`.
@@ -302,7 +304,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - **K-3 — Semántica HTTP:** en `http.*` y `crawl.*` todo estado HTTP recibido (200, 301, 404, 500…) es un **dato**. `AcquisitionOutcome` solo representa fallos de transporte: `timeout`; `source_unavailable` para DNS, conexión y TLS; `malformed_response` si la respuesta HTTP no se puede parsear. Las URLs no pedidas por política son **unidades omitidas** en la cobertura. El enum `AcquisitionOutcome` no se amplía. `transport failure ≠ HTTP response ≠ policy skip`.
   - **K-4 — `CoverageReport` activado** (infraestructura genérica, no SEO): `expected_units` (`None` = desconocido), `obtained_units`, `failed_units[]` (`FailedUnit`: `unit`, `outcome` no exitoso, `message`), `skipped_units[]` (`SkippedUnit`: `unit`, `reason`), `truncated` + `truncation_reason`, `known_gaps[]`. `SkipReason` = `robots_disallowed`, `out_of_scope`, `max_pages`, `max_depth`, `duplicate`. `Collection.coverage` se fija antes del estado terminal; una collection `complete` no puede estar truncada ni tener unidades fallidas.
   - **K-5 — Una sola Source `native_crawler`** (`SourceType.CRAWLER`) con las capabilities `http.page_fetch`, `crawl.page_inventory`, `crawl.robots`, `crawl.sitemap`. No se añade `SourceType.WEBSITE`.
-  - **K-6 — Solo adquisición:** ni `Observation`, ni `CrawlResource`, ni `Page`/`LinkEdge` normalizados, ni normalizers. **D-1 sigue abierta** hasta antes de la 1B.3.
+  - **K-6 — Solo adquisición:** ni `Observation`, ni `CrawlResource`, ni `Page`/`LinkEdge` normalizados, ni normalizers. **D-1 sigue abierta** hasta antes de la 1B.3. (Nota posterior: D-1 decidida en ADR-036.)
   - **N-1 — Raw de un intercambio HTTP = dos RawArtifacts:** el **cuerpo** (byte-exacto tras el transfer decoding de HTTP/1.1, sin content decoding) y un **sobre JSON** (`requested_url`, `method`, `user_agent`, `request_headers`, `status_code`, `reason_phrase`, `http_version`, `headers`, `location`, `content_encoding`, `acquired_at`, `timing`, `body_sha256`, `body_size`, `truncated`, `transport`, `fidelity`). El sobre referencia el cuerpo solo por hash. Byte-exacto: cuerpo y `status_code`. Observado por la librería: `reason_phrase`, `http_version`, `headers` (ISO-8859-1, recortados; orden y repeticiones conservados). Observado por el toolkit: tiempos. Sin `application/http` reconstruido ni WARC.
   - **N-2 — Política por defecto, configurable y dentro del `request`** (y por tanto del `request_fingerprint`): 1 petición/s por host; `max_pages` 500; `max_depth` 5; timeout 10 s; cuerpo máximo 5 MB; 10 redirecciones. Alcance = hosts del `project.domain` (el dominio y su gemelo `www.`); las URLs externas se registran como omitidas (`out_of_scope`) y nunca se piden. robots.txt obligatorio, sin opción para desactivarlo. UA identificable (`agentic-seo-toolkit/<versión>`). `Crawl-delay` se respeta si es mayor que el intervalo.
   - **N-3 — Solo stdlib:** `http.client`/`urllib.parse`, `html.parser`, `xml.etree`, `gzip`/`zlib`. Sin requests, httpx, urllib3, aiohttp, bs4, lxml ni html5lib (contrato de import-linter). Matcher de robots propio, conforme a RFC 9309 y cubierto por tests.
@@ -346,6 +348,100 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - import-linter pasa de 6 a 8 contratos (`web` independiente; solo stdlib para HTTP/HTML);
   - la matriz de fuentes fusiona "Website/HTTP" y "Native crawler" en la Source `native_crawler`.
 - **Compatibilidad:** aditiva. `Collection` gana un campo opcional; el vertical slice no cambia.
+
+### ADR-036 — Modelo normalizado de crawl (D-1) (Fase 1B.3a)
+- **Estado:** aceptada con enmienda (I-12) e implementada en la 1B.3a.
+- **Contexto:** la 1B.2 guarda el RAW del crawler nativo (sobre + cuerpo por intercambio, para cualquier estado HTTP); la 1B.3b añadirá el RAW de Screaming Frog (una fila CSV por URL). El único modelo de crawl, `Page`, era anterior a la arquitectura de adquisición: mezclaba hechos del documento con juicios de análisis (`indexable`) y agregados de todo el crawl (`internal_links_in`), no tenía `provenance` y no podía representar redirecciones, errores, recursos no HTML ni filas sin respuesta.
+- **Problema:** definir entidades normalizadas de crawl independientes de la fuente, la frontera RAW → NORMALIZED → ANALYSIS, y su identidad, provenance y semántica de ausencia, sin implementar antes de tiempo `Observation`/`DataAvailability` ni cambiar el contrato genérico `Normalizer`.
+- **Restricciones:** ADR-026/033 (provenance de adquisición, `run_id = None`); ADR-028 (vocabulario de disponibilidad; `DataAvailability` diferida); ADR-029 (`Observation` diferida, `Metric` se conserva); ADR-032 (un fichero por entidad); ADR-034 (mismo hash ≠ misma collection); ADR-035 K-3/K-4/N-1/N-4; contrato genérico `Normalizer` = un raw de entrada; la 1B.4 decide los contratos generales.
+- **Opciones consideradas:**
+  - modelo: A jerarquía de tipos; B `Page` como entidad principal; **C composición por nivel de observación**; D solo `Observation`; E `HttpExchange` como entidad;
+  - existencia del documento: H1 condicionada a 2xx; **H2 condicionada a la representación**; H3 con content sniffing;
+  - frontera del normalizer: A cambiar el contrato genérico ahora; **B frontera específica del crawl**;
+  - ausencia: S1 `DataAvailability` ahora; S2 declaración libre; **S3 mapa `unavailable`**; S4 contrato estático por normalizer;
+  - `LinkEdge`: L1 modelo persistido; **L2 estructura interna de análisis**.
+- **Decisión:** alternativa C.
+  - `CrawlResource` (entidad): lo que **una fuente** informó sobre **una URL** en **una adquisición** (una Collection). Contiene `HttpResponseFacts` (value object; `None` solo si la fuente misma informa la URL sin respuesta), `document_status` y `unavailable`.
+  - `HtmlDocument` (entidad, 0..1 por recurso): una representación HTML extraída del recurso, con `Link[]` (value objects).
+  - `LinkEdge`: estructura interna de análisis, construida en memoria dentro de un Run; **no se persiste**. Sus salidas persistentes son `Metric`, `Evidence` y `Finding`.
+  - `Page`: **el modelo `Page` actual queda sustituido por `HtmlDocument` para los snapshots de crawl; `Page` queda sin definir y reservado como concepto de dominio futuro.** El modelo actual se ha eliminado (no había datos); no se diseña un `Page` nuevo.
+- **Sub-decisiones:**
+  - **D-1a** forma del modelo: C.
+  - **D-1b** `Page` sustituido, como se indica arriba.
+  - **D-1c** `Link` como value objects dentro de `HtmlDocument`. El contenedor para exports de enlaces sin documento (Screaming Frog All Inlinks/Outlinks) se decide cuando se verifique su formato.
+  - **D-1d** frontera de normalización específica del crawl: `resolve_exchanges` (empareja sobre + cuerpo) → `HttpExchangeNormalizer.normalize_exchange` → objetos normalizados. El contrato genérico `Normalizer` no cambia hasta la 1B.4. Los bytes se leen solo con `read_raw_bytes`.
+  - **D-1e** contrato de ausencia: un campo que no aparece en `unavailable` es autoritativo (`None`/`[]` = ausencia observada). `not_supported`: la fuente nunca lo da (valor vacío obligatorio). `not_available` + motivo (`body_truncated`, `body_undecodable`, `source_truncated`, `feature_disabled`): la fuente podría darlo, pero esta adquisición no permite conocer el valor completo (los escalares deben ser `None`; las listas son cotas inferiores). Son exactamente dos valores de ADR-028 con su significado aprobado; **no** es `DataAvailability`.
+  - **D-1f** columnas de cola larga de Screaming Frog: solo RAW en la 1B.3b (pendiente de confirmar al abrirla).
+  - **D-1g** identidad determinista; entidades inmutables (solo revisión 1); persistencia idempotente → ADR-037.
+  - **D-1h** las interpretaciones de la fuente (Indexability de Screaming Frog, agregados) nunca son hechos normalizados.
+  - **D-1i** terminología de URL:
+    - **URL raw** = tal como la dio la fuente;
+    - **URL normalizada** = salida de `web.urls.normalize_url`, clave técnica de cruce y deduplicación;
+    - **URL canónica** = solo la señal SEO `rel=canonical` (`HtmlDocument.canonicals`, entradas de `HttpResponseFacts.link_header`).
+  - **D-1j** existencia del documento: un `HtmlDocument` existe si y solo si la fuente da una representación HTML. En el crawler nativo: cuerpo no vacío, media type HTML **declarado** (`text/html`, `application/xhtml+xml`) y `Content-Encoding` decodificable. **No depende del estado HTTP** (un 404, 410 o 500 con cuerpo HTML tiene documento). Sin content sniffing. `document_status` explica todos los casos: `extracted`, `not_html`, `media_type_undeclared`, `no_body`, `undecodable`, `not_supported`.
+- **Enmienda aprobada (I-12, determinismo):**
+  - mismo raw + misma versión del normalizer + mismo localizador → misma identidad determinista y mismo payload normalizado y linaje de provenance;
+  - `TransformationStep.step_id` es determinista, derivado de la identidad del normalizer, su versión, el raw ancla y el localizador;
+  - `TransformationStep.parameters` es determinista (constantes declaradas);
+  - `executed_at` es metadato de ejecución y **no** participa en la igualdad del contenido normalizado ni en la identidad determinista;
+  - **ningún timestamp, identificador aleatorio, orden no determinista, estado de entorno no declarado ni estado externo no declarado puede influir en la normalización determinista.**
+- **Invariantes:**
+  - **I-1** el RAW es la fuente de verdad: todo objeto normalizado se puede recalcular desde sus RawArtifacts; solo se leen por la vía verificada.
+  - **I-2** URL normalizada ≠ URL canónica; "canonical" solo nombra la señal `rel=canonical`.
+  - **I-3** los objetos normalizados son de adquisición: `run_id = None`; citan su propia collection y solo raws de ella.
+  - **I-4** estado HTTP ≠ representación: `HtmlDocument` depende de la representación, no del estado.
+  - **I-5** un estado recibido es un dato (`HttpResponseFacts`).
+  - **I-6** las URLs omitidas o fallidas del crawler nativo existen solo en la cobertura; `response = None` solo cuando una fuente informa la URL como recurso sin respuesta.
+  - **I-7** sin vacíos falsos: lo que la fuente no da o no pudo obtener figura en `unavailable`.
+  - **I-8** nada de análisis en NORMALIZED (ni indexabilidad, ni inlinks, ni conteos, ni duplicados).
+  - **I-9** `LinkEdge` y los agregados se derivan dentro de un Run y no se persisten como hechos.
+  - **I-10** los `Link` nativos = `extract_links` + `normalize_url` del cuerpo, para cualquier estado. En 2xx coinciden con los candidatos de la frontera del crawler.
+  - **I-11** no se fusionan objetos porque coincidan la URL o el hash.
+  - **I-12** determinismo (enmendada, arriba).
+  - **I-13** un intercambio nativo es el único par (sobre, cuerpo) de una collection con igual `metadata.url`, `metadata.role` y `body_sha256`; si no, error de integridad.
+  - **I-14** equivalencia entre fuentes solo si se cumplen todas estas condiciones:
+    - misma URL normalizada;
+    - campo autoritativo en ambas (prefijo si una trunca la lista);
+    - observación directa, no un cálculo de la fuente;
+    - mismo `render_mode`;
+    - mismas condiciones de observación;
+    - campo no volátil;
+    - misma normalización del valor;
+    - para la profundidad, misma `depth_semantics`.
+
+    Es invariante solo sobre fixtures sintéticos controlados; en datos reales es una comparación diagnóstica.
+- **Consecuencias:**
+  - modelos nuevos: `CrawlResource`, `HtmlDocument`, y los value objects `HttpResponseFacts`, `FieldUnavailability`, `UrlReference`, `RobotsDirectives`, `LinkHeaderEntry`, `Heading`, `HreflangAlternate`, `Link`; enums `CrawlRole`, `DocumentStatus`, `RenderMode`, `Unavailability`, `UnavailableReason`;
+  - se elimina el modelo `Page` (y su schema y su factory); el nombre queda reservado;
+  - `web` gana `html.py` (extracción del documento) y `http_headers.py`; el extractor de enlaces (`web.links`) añade el texto ancla sin cambiar lo que usa la frontera;
+  - `normalizers/http_exchange.py`: resolver, normalizer y `normalize_collection`;
+  - el crawler nativo no registra la profundidad en el RAW, así que su `discovery_depth` es `not_supported`;
+  - pendiente (no bloquea): renombrar `canonical_robots_path` (no es una URL, pero usa la palabra "canonical").
+- **Pruebas:** `tests/test_crawl_normalization.py`, `tests/test_web_html.py`, `tests/test_storage_idempotency.py` (ver ADR-037).
+- **Preguntas abiertas (1B.3b):** verificación V1–V15 del export de Screaming Frog; activación de `Collection.import_metadata`; D-1f; alcance de los exports de enlaces (D-1c).
+
+### ADR-037 — Escritura idempotente en storage (`put_idempotent`) (Fase 1B.3a)
+- **Estado:** aceptada (opción C) e implementada.
+- **Contexto:** la normalización determinista (ADR-036, I-12) produce la misma identidad al repetirse. `put()` rechaza una segunda revisión 1 con `RevisionConflictError`, y es un contrato probado (`test_vertical_slice.py`, "revision 1 again").
+- **Requisito de dominio:** mismo id determinista + contenido idéntico → no-op; mismo id + contenido distinto → error de integridad; una revisión nueva sigue siendo append-only con las reglas actuales.
+- **Opciones:**
+  - A, cambiar `put()` para todas las entidades: cambia un contrato probado para todos los llamadores y convierte en silencio un duplicado accidental en no-op;
+  - B, idempotencia en el driver de normalización: sin cambios de storage, pero repetida en cada productor y no atómica;
+  - **C, operación de storage nueva, explícita y opt-in.**
+- **Decisión (C):** `FilesystemRepository.put_idempotent(obj)`, también declarada en `protocols.Repository`:
+  1. id desconocido y revisión 1 → `put()` normal (con todas sus comprobaciones);
+  2. la revisión ya existe → se revalida la línea JSONL guardada en su modelo Pydantic y se compara con `semantically_equal`: igual → no-op; distinto → `IdempotencyConflictError` (subclase de `IntegrityError`);
+  3. `revision == última + 1` → delega en `put()` (append-only intacto);
+  4. cualquier otro caso → `RevisionConflictError`, como `put()`.
+  - **Igualdad semántica** (`models.provenance.semantically_equal`): igualdad de modelos campo a campo (el orden de claves de un dict no cuenta) que excluye **solo** los metadatos de ejecución declarados en `EXECUTION_METADATA` (hoy, `TransformationStep.executed_at`). Ningún otro campo de provenance se excluye: `step_id`, productor, versión, entradas, salidas y parámetros cuentan.
+  - `put()` **no cambia**.
+- **Consecuencias:** los productores deterministas (hoy la normalización del crawl) escriben con `put_idempotent`. Un backend futuro debe implementar la misma operación; puede hacerlo de forma atómica (insert condicional).
+- **Pruebas:** `tests/test_storage_idempotency.py`, que cubre:
+  - los cuatro casos anteriores;
+  - que `put()` sigue igual;
+  - que solo `executed_at` se ignora;
+  - que la línea guardada se revalida;
+  - un `RawArtifact` idéntico reescrito tras cerrar su collection: no-op, porque la comparación va antes que las comprobaciones de ciclo de vida.
 
 ### Decisiones sin cambio estructural
 - **H-8 — `ProducerType`:** **confirmación**, no cambio. Se mantiene el modelo existente y sus restricciones: `REPORTER` puede producir `AuditReport` pero no `Evidence` (ADR-023).

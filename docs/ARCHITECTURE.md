@@ -19,7 +19,7 @@ RAW → NORMALIZED → ANALYSIS → RULES → FINDINGS → LLM INTERPRETATION �
 | `sources/` | descriptores de proveedores (`Source` = quién proporciona los datos) | lógica de extracción |
 | `collectors/` | una `Collection` (adquisición) → `RawArtifact`s inmutables; `AcquisitionRunner` lleva el ciclo de vida; transporte HTTP intercambiable (ADR-035) | transformar, diagnosticar, crear modelos normalizados |
 | `web/` | lógica web pura: URLs, robots.txt (RFC 9309), enlaces, sitemaps, decodificación acotada (ADR-035) | I/O, red, importar otros subpaquetes |
-| `normalizers/` | `RawArtifact` → entidades normalizadas (`SearchPerformance`…), sin run | juicios, umbrales |
+| `normalizers/` | `RawArtifact` → entidades normalizadas (`SearchPerformance`, `CrawlResource`, `HtmlDocument`…), sin run; los intercambios HTTP nativos pasan por su frontera propia (ADR-036) | juicios, umbrales, métricas, agregados |
 | `analyzers/` | entidades normalizadas → `Metric` (dentro de un `Run`) | emitir findings |
 | `rules/` | `Metric` + `RuleParams` → `RuleResult(findings, evidence)` | LLM, leer `settings` |
 | `interpreters/` | `Finding` + `Evidence` → `Diagnosis` (borrador) | crear `Evidence` |
@@ -169,6 +169,23 @@ NativeCrawler.acquire → AcquisitionRunner.run
 - `WorkflowState` es el estado (mutable, serializable) que usarán los futuros workflows y
   agentes. Es independiente del framework de orquestación.
 
+## 6.1 Normalización del crawl (ADR-036, ADR-037)
+
+```text
+Collection (native_crawler) raws
+  → resolve_exchanges          empareja sobre + cuerpo (misma collection, url, role y body_sha256)
+  → normalize_exchange         CrawlResource (+ HttpResponseFacts, document_status, unavailable)
+                               + HtmlDocument (+ Link[]) si hay representación HTML, sea cual sea el estado HTTP
+  → put_idempotent             identidad determinista: repetir la normalización es un no-op
+```
+
+- **RAW → NORMALIZED:** solo hechos que la fuente dijo o que el documento contiene, extraídos de forma
+  determinista. Nada de juicios (indexabilidad), agregados (inlinks) ni métricas (word count).
+- **NORMALIZED → ANALYSIS:** `LinkEdge` (grafo) y todos los agregados se calculan dentro de un Run y no se persisten
+  como hechos. Sus salidas persistentes son `Metric`, `Evidence` y `Finding`.
+- **URL normalizada** (clave técnica) ≠ **URL canónica** (`rel=canonical`, señal SEO).
+- **Ausencia:** `unavailable` distingue `not_supported` y `not_available` de la ausencia observada.
+
 ## 7. Cómo se incorporarán las capacidades existentes
 
 ```text
@@ -189,7 +206,7 @@ decidir adapter/refactor, y solo después escribir código.
 > `request_fingerprint` y `raw_artifact_ids`, `RawArtifact`, raw en `collections/<collection_id>/raw/`,
 > aislamiento por proyecto y provenance de adquisición frente a análisis; `CoverageReport` y el native crawler
 > (ADR-035, solo adquisición). **Pendiente:** `DataAvailability`, `duplicate_of`, `Run.consumed_collection_ids`,
-> D-1 y modelos normalizados de crawl, catálogos (1B.4) y el resto de collectors.
+> catálogos (1B.4) y el resto de collectors. D-1 decidida e implementada en ADR-036 (1B.3a).
 
 ```text
                            PROJECT

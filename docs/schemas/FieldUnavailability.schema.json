@@ -1,0 +1,51 @@
+{
+  "$defs": {
+    "Unavailability": {
+      "description": "Why a normalized field is not authoritative (ADR-036).\n\nExactly the two ADR-028 ``DataAvailability`` values with their approved meaning; this is\n**not** ``DataAvailability`` (deferred to ``Observation``).",
+      "enum": [
+        "not_supported",
+        "not_available"
+      ],
+      "title": "Unavailability",
+      "type": "string"
+    },
+    "UnavailableReason": {
+      "description": "Closed reasons for ``Unavailability.NOT_AVAILABLE`` (ADR-036).",
+      "enum": [
+        "body_truncated",
+        "body_undecodable",
+        "source_truncated",
+        "feature_disabled"
+      ],
+      "title": "UnavailableReason",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "availability": {
+      "$ref": "#/$defs/Unavailability"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnavailableReason"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "availability"
+  ],
+  "title": "FieldUnavailability",
+  "type": "object"
+}

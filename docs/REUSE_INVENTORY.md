@@ -19,7 +19,7 @@ Es una valoración preliminar hecha leyendo el código, sin ejecutarlo. Hay que 
 | Extracción GA4 | `scripts/ga4/ga4_extract.py`, `ga4_oauth.py` | Data API, OAuth | P | `Source` + `AnalyticsData` | `Ga4Collector` + normalizer |
 | Análisis GA4 | `scripts/ga4/ga4_analyze*.py` | canales, landing pages, tendencia diaria | P | `Metric` | analyzers; `normalize_channel` como utilidad del normalizer |
 | CrUX | `scripts/crux/crux_analyze_enterprise.py` | consulta la CrUX API, p75 y estado pass/fail | P | `Source` + `Metric` (`lcp_p75`, …) | `CruxCollector`; `pass_status` pasa a ser una regla (`PERF.LCP_POOR`) |
-| Screaming Frog | `scripts/sf/sf_utils.py`, `leer_sf.py`, `limpiar_sf.py` | carga CSV de SF, columnas por tiers, filtrado HTML | P | `Source` + `Page` | normalizer de exportaciones de SF sobre `sf_utils.load_sf_csv` |
+| Screaming Frog | `scripts/sf/sf_utils.py`, `leer_sf.py`, `limpiar_sf.py` | carga CSV de SF, columnas por tiers, filtrado HTML | P | `Source` + `CrawlResource`/`HtmlDocument` (ADR-036) | normalizer de exportaciones de SF sobre `sf_utils.load_sf_csv` |
 | Top issues SF | `scripts/sf/top_issues_*.py` | prioriza issues on-page | C | `Finding` | reescribir como reglas del catálogo, sin nombres de cliente |
 | Config de sitio | `scripts/lib/site_config.py` | carga `config/site.local.yaml` (`gsc_site_url`, `origin`, `sitemap_url`) | P | `settings.sources.gsc.property`, `project.domain` | patrón `*.local.yaml` reutilizado como `config/<proyecto>.yaml` git-ignored |
 | Orquestador | `maestro_seo.py`, `scripts/maestro_analisis_enterprise.py` | ejecuta los módulos en secuencia | P | `workflows/` (futuro) | referencia para el primer workflow determinista |
@@ -55,7 +55,7 @@ Es una valoración preliminar hecha leyendo el código, sin ejecutarlo. Hay que 
 | Protocolo GEO Gauntlet | `config/prompts.yaml`, `scripts/build_gauntlet_all_prompts.py` | P | `AIVisibilityObservation` (`prompt_id`, `prompt_version`, repeticiones) | adapter del run log → observaciones |
 | Scoreboard | `scripts/analyze_geo.py` | P | `Metric` (share of voice, tasa de citación) + regla `GEO.ENTITY_NOT_MENTIONED` | analyzer + regla |
 | Duplicados de prompts | `scripts/check_prompt_duplicates.py` | P | validación de datasets de prompts | utilidad de la Fase 4 |
-| Crawl de inventario de URLs | `scripts/crawl_*.py` | C | `Page` | generalizar; no usar el script del cliente |
+| Crawl de inventario de URLs | `scripts/crawl_*.py` | C | `CrawlResource`/`HtmlDocument` (ADR-036) | generalizar; no usar el script del cliente |
 | Informes ODS | `scripts/build_*_report_ods.py` | C | `Reporter` | reutilizar el formato, no el contenido |
 | Metodología | `geo-audit-case-study/METHODOLOGY*.md` | P | docs de `Experiment` / protocolo | referencia para `evaluation_protocol` |
 
@@ -78,7 +78,7 @@ Es una valoración preliminar hecha leyendo el código, sin ejecutarlo. Hay que 
 
 ## Solapamientos que hay que resolver antes de implementar (regla de no duplicación)
 
-1. **Auditoría técnica:** `ai-seo-toolkit/07_technical_audit.py` frente a los scripts de Screaming Frog. Hace falta un único normalizer de crawl → `Page`.
+1. **Auditoría técnica:** `ai-seo-toolkit/07_technical_audit.py` frente a los scripts de Screaming Frog. Hace falta un único normalizer de crawl → `CrawlResource`/`HtmlDocument` (ADR-036).
 2. **Crawling:** crawlers específicos en `geo-visibility-toolkit` frente a Screaming Frog. No crear un tercero.
 3. **Medición GEO:** GEO Gauntlet frente al registro de inteligencia de mercado. Los dos deben mapearse a `AIVisibilityObservation`.
 4. **Entidades:** `ai-seo-toolkit/02_entity_extraction.py`, el `Entity` del lab y el `Entity` de este toolkit.

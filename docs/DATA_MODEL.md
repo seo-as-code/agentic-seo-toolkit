@@ -25,7 +25,8 @@ Todas las fechas son `datetime` con zona horaria, normalizadas a UTC. Las fechas
 | `RawArtifact` | el **artefacto físico** adquirido: `collection_id`, `source_id`, `raw_location`, `raw_hash`, `acquired_at`, `content_type`, `size_bytes`. Vive en `collections/<collection_id>/raw/`; sin run (ADR-033) |
 | `Evidence` | puntero a un dato observado/derivado (`nature`, `origin`, `locator`, `observed_value`) |
 | `Metric` | valor medido con unidad, periodo, dimensiones y provenance |
-| `Page` | snapshot de una URL en un momento dado |
+| `CrawlResource` | lo que **una fuente** informó sobre **una URL** en **una adquisición**: `url` (normalizada), `url_raw`, `role`, `response` (`HttpResponseFacts`), `document_status`, `unavailable`. Inmutable, id determinista (ADR-036) |
+| `HtmlDocument` | representación HTML extraída de un `CrawlResource`, **independiente del estado HTTP**: títulos, meta description, meta robots, `canonicals` (`rel=canonical`), hreflang, encabezados, `links` (`Link`). Sin métricas ni juicios (ADR-036) |
 | `SearchPerformance` | fila normalizada de búsqueda (GSC) |
 | `AnalyticsData` | fila agregada de analítica (GA4); nunca IDs de usuario |
 | `Entity` | entidad general (entity engineering); relaciones con evidencia |
@@ -58,7 +59,7 @@ Todas las fechas son `datetime` con zona horaria, normalizadas a UTC. Las fechas
 Source (proveedor) ─1:N─ Collection (adquisición) ─1:N─ RawArtifact (collections/<collection_id>/raw/)
                                                               │ normalizer (sin run)
                                                               ▼
-                                         SearchPerformance / AnalyticsData / Page …  (source_id, raw_artifact_id)
+                                         SearchPerformance / AnalyticsData / CrawlResource / HtmlDocument …  (source_id, raw_artifact_id)
                                                               │ analyzer (dentro de un Run)
                                                               ▼
                                          Metric → Evidence → Finding  (provenance.run_id obligatorio)
@@ -84,10 +85,22 @@ Source (proveedor) ─1:N─ Collection (adquisición) ─1:N─ RawArtifact (co
 
 | Campo | Significa | Dónde aparece |
 |---|---|---|
-| `source_id` | **proveedor** (`Source.id`) | `Collection`, `RawArtifact`, `SearchPerformance`, `AnalyticsData`, `Page`, `AIVisibilityObservation`, `Metric`, `Evidence`; `Provenance.source_ids`; `AuditReport.source_ids`; `Entity.source_ids` |
+| `source_id` | **proveedor** (`Source.id`) | `Collection`, `RawArtifact`, `SearchPerformance`, `AnalyticsData`, `CrawlResource`, `HtmlDocument`, `AIVisibilityObservation`, `Metric`, `Evidence`; `Provenance.source_ids`; `AuditReport.source_ids`; `Entity.source_ids` |
 | `collection_id` | adquisición (`Collection.id`) | `RawArtifact`; `Provenance.collection_ids`; `AuditReport.collection_ids`; `WorkflowState.available_collection_ids` |
-| `raw_artifact_id` | artefacto físico (`RawArtifact.id`) | `SearchPerformance`, `AnalyticsData`, `Page`, `AIVisibilityObservation` (obligatorio); `Evidence` (opcional); `Provenance.raw_artifact_ids`; `AuditReport.raw_artifact_ids` |
+| `raw_artifact_id` | artefacto físico (`RawArtifact.id`) | `SearchPerformance`, `AnalyticsData`, `CrawlResource` y `HtmlDocument` (el raw ancla), `AIVisibilityObservation` (obligatorio); `Evidence` (opcional); `Provenance.raw_artifact_ids`; `AuditReport.raw_artifact_ids` |
 | `run_id` | ejecución de análisis (`Run.id`) | `Provenance.run_id` de objetos de análisis (`Metric`, `Evidence`, `Finding`); `Finding.run_id`; `LLMCall.run_id`; **nunca** en `RawArtifact` ni en normalizados |
+
+## 2.2 Crawl normalizado (ADR-036)
+
+- **URL raw** (tal como la dio la fuente) → `normalize_url` → **URL normalizada** (clave técnica de cruce).
+  **URL canónica** = solo la señal `rel=canonical` (`HtmlDocument.canonicals`, `HttpResponseFacts.link_header`).
+- `CrawlResource` 1 ─ 0..1 `HtmlDocument` (id derivado: `document_id_for(resource_id)`); `HtmlDocument` 1 ─ N `Link`
+  (value objects, orden del documento).
+- **Ausencia (`unavailable`):** sin entrada = autoritativo (`None`/`[]` = ausencia observada); `not_supported` = la
+  fuente nunca lo da; `not_available` + motivo = no se puede conocer el valor completo (listas = cotas inferiores).
+- **Identidad determinista:** `resource_id_for(normalizer, versión, raw ancla, localizador)`; `step_id` del normalizer
+  también determinista; `executed_at` es metadato de ejecución (ADR-037).
+- `LinkEdge` no es un modelo: es una estructura interna de análisis. `Page` ya no existe (concepto reservado).
 
 ## 3. Cadena Finding → Diagnosis → Recommendation
 
@@ -103,7 +116,7 @@ Experiment ─< Diagnosis.experiment_ids, Evidence.experiment_id, ValidationPlan
 `SourceType`, `FindingCategory`, `Severity`, `Priority` (p0–p3), `Effort` (xs–xl),
 `ProducerType` (origen; incluye `reporter`, ADR-023), `EvidenceNature` (naturaleza), `EvidencePolarity`,
 `ConfidenceMethod`, `CausalClaimLevel`, `ExperimentDesign`, `ExperimentStatus`,
-`RecommendationStatus`, `CollectionStatus`, `AcquisitionOutcome` (ADR-028, ADR-034) y `SkipReason` (ADR-035). Son cerradas: ampliarlas requiere un ADR.
+`RecommendationStatus`, `CollectionStatus`, `AcquisitionOutcome` (ADR-028, ADR-034), `SkipReason` (ADR-035), `CrawlRole`, `DocumentStatus`, `RenderMode`, `Unavailability` y `UnavailableReason` (ADR-036). Son cerradas: ampliarlas requiere un ADR.
 
 - **Idioma:** formato ISO 639-1 (`^[a-z]{2}$`).
 - **País:** texto libre, porque GSC usa códigos alfa-3.

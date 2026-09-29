@@ -25,7 +25,6 @@ from agentic_seo.models import (
     LLMCall,
     Metric,
     Outcome,
-    Page,
     PendingAction,
     Period,
     Project,
@@ -164,17 +163,6 @@ def metric(**kw: Any) -> Metric:
         "provenance": provenance(),
     }
     return Metric(**{**base, **kw})
-
-
-def page(**kw: Any) -> Page:
-    base = {
-        "id": "pag_1",
-        "url": "https://example.com/",
-        "observed_at": T0,
-        "source_id": SOURCE_ID,
-        "raw_artifact_id": RAW_ID,
-    }
-    return Page(**{**base, **kw})
 
 
 def search_performance(**kw: Any) -> SearchPerformance:
@@ -399,7 +387,6 @@ ENTITY_FACTORIES = {
     RawArtifact: raw_artifact,
     Evidence: evidence,
     Metric: metric,
-    Page: page,
     SearchPerformance: search_performance,
     AnalyticsData: analytics,
     Entity: entity,

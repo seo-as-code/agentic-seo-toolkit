@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "UrlReference": {
+      "additionalProperties": false,
+      "description": "A URL as written by the source (``raw``) and its normalized form (``url``; ``None`` if not http(s)).",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "title": "UrlReference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "hreflang": {
+      "minLength": 1,
+      "title": "Hreflang",
+      "type": "string"
+    },
+    "href": {
+      "$ref": "#/$defs/UrlReference"
+    }
+  },
+  "required": [
+    "hreflang",
+    "href"
+  ],
+  "title": "HreflangAlternate",
+  "type": "object"
+}
