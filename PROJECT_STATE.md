@@ -126,9 +126,22 @@ Completed:
 
 # Current Work
 
-## Screaming Frog Integration
+## Screaming Frog Integration (Roadmap 1B.3b)
 
-STATUS: UNDER_REVIEW / BLOCKED
+STATUS: BLOCKED
+
+IMPLEMENTATION: NOT AUTHORIZED
+
+Specification:
+
+- `docs/specifications/SF_INTEGRATION.md` (SPEC-SF-001) — STATUS: BLOCKED
+
+Evidence:
+
+- `docs/research/SCREAMING_FROG.md` — dataset, documentation, capabilities, verifications and review history.
+
+The specification and the evidence dossier are the durable record of the Screaming Frog review.
+This file only summarizes their state.
 
 Current objective:
 
@@ -166,16 +179,39 @@ The initial classification was reviewed and found to contain semantic problems.
 
 ## Round 2
 
-STATUS: REVIEWED
+STATUS: SUPERSEDED BY ROUND 3
 
-Implementation status:
+Classification: 20 NORMALIZED / 5 RAW / 7 ANALYSIS / 15 TOOL-SPECIFIC / 16 NOT NEEDED.
+Numeric corrections recorded when persisted: 17 columns are 100 % empty (not 12); Size/Transferred ratio
+4.20–8.41 (median 4.73), not "~6.5".
+
+---
+
+## Round 3
+
+STATUS: COMPLETED — PD-1 … PD-10 APPROVED by the user
 
 IMPLEMENTATION: NOT AUTHORIZED
 
-Current revised classification:
+Formalized:
 
-- NORMALIZED: 20
-- RAW: 5
+- ADR-036 amendment A2 (accepted, not implemented): `configuration_unknown` reason (PD-2); "mapping not verified"
+  is a verification state, not absence — representation BLOCKED (OD-12); source-truncated lists are document-order
+  prefixes (supports PD-1); 0..1 `HtmlDocument` confirmed for text-only, rendering needs a future ADR (PD-3);
+- ADR-038 (principles accepted; structure accepted in amendment A1 — OD-1 V2 and coverage option A; not implemented):
+  import context for `import_export` sources
+  (PD-5) and Collection status ≠ crawl completeness, Coverage Analysis as a future capability (PD-6);
+- PD-1 mapping, PD-4, PD-7, PD-8, PD-9, PD-10: decisions of the specification (§31).
+
+`HtmlDocument.headings[]` is NORMALIZED: the canonical H1–H6 structure of the document. Screaming Frog
+`H1-1` / `H2-1` / `H2-2` stay RAW, are not independent semantic or structural entities and are not mapped to
+`headings[]` (ADR-036 A2.3). RAW does not mean "not useful".
+
+Current classification (specification §12; changes approved via PD-1, PD-7, PD-8, PD-9; full table pending
+confirmation OD-7):
+
+- NORMALIZED: 9
+- RAW: 16
 - ANALYSIS: 7
 - TOOL-SPECIFIC: 15
 - NOT NEEDED: 16
@@ -184,7 +220,12 @@ Total:
 
 63 columns
 
-The revised classification remains subject to the remaining verification and architecture gates.
+Changes vs Round 2:
+
+- H1-1, H2-1, H2-2 → RAW, preserved; not mapped to `headings[]` (the export does not guarantee the complete,
+  ordered heading sequence; PD-1, ADR-036 A2.3);
+- X-Robots-Tag 1, Meta Refresh 1, Redirect URL, rel next/prev (HTML and HTTP), amphtml → RAW until semantics,
+  extraction conditions and absence representation are verified (PD-9).
 
 ---
 
@@ -192,11 +233,18 @@ The revised classification remains subject to the remaining verification and arc
 
 ## G1 — import_metadata
 
-STATUS: RESOLVED — DESIGN
+STATUS: SPECIFICATION AUTHORIZED (OD-1 V2, specification §34; ADR-038 amendment A1) — IMPLEMENTATION NOT AUTHORIZED
 
-Activation:
+Structure: generic envelope + source catalog; entry states known / unknown / not_applicable; basis declared /
+artifact_verified (known ≠ verified). Values derivable from RAW are not declared (they go to
+`TransformationStep.parameters`). `ui_language` = language of the Screaming Frog interface/export, derived by
+identifying the export schema; it is NOT the language of the site/document and never feeds `HtmlDocument.html_lang`.
+An import is rejected when its header set cannot be identified as a verified export schema. Coverage (option A):
+`CoverageReport` = acquisition/ingestion coverage only; `truncation` stays in `import_metadata` and is not copied
+to `known_gaps`; crawl completeness is future Coverage Analysis.
 
-BLOCKED UNTIL ARCHITECTURE DECISION
+Mandatory field ≠ mandatory known value; `unknown` is explicit; omission invalidates the import; `unknown` ≠ `false`;
+file name and operator notes are informative. Screaming Frog field list: specification §24.
 
 The integration requires acquisition metadata capable of describing, where relevant:
 
@@ -217,7 +265,7 @@ The purpose is to prevent incorrect interpretation of otherwise ambiguous source
 
 ## G2 — Extraction Configuration
 
-STATUS: BLOCKED
+STATUS: DECIDED (ADR-036 A2.1, PD-2; not implemented) — "mapping not verified" representation BLOCKED (OD-12)
 
 Problem:
 
@@ -231,9 +279,9 @@ and:
 
 unknown configuration ≠ feature disabled.
 
-A configuration-unknown absence state is required.
-
-Architecture decision / ADR amendment required.
+Decision: `configuration_unknown` is a reason of `not_available` (not a new absence category).
+"We have the RAW value but its canonical mapping is not verified" is a verification/mapping state, not absence;
+its representation is BLOCKED (OD-12).
 
 ---
 
@@ -266,19 +314,25 @@ Potential future concepts include:
 
 No rendering implementation is currently authorized.
 
+Decision (ADR-036 A2.4, PD-3): 0..1 `HtmlDocument` per resource is sufficient for a text-only import; no model
+change now. In the future `raw_html` and `rendered_dom` must be distinguished and rendered representations linked to
+their rendering execution/context (future ADR, OD-5).
+
 ---
 
 ## G4 — Headings
 
-STATUS: OPEN
+STATUS: DECIDED (PD-1 corrected; ADR-036 A2.3)
 
-The Screaming Frog export contains fields such as:
-
-- H1-1;
-- H2-1;
-- H2-2.
-
-These represent first occurrences by level but do not necessarily provide complete document order.
+- `HtmlDocument.headings[]` is NORMALIZED and represents the canonical H1–H6 structure of the document
+  (all headings, document order, level and text).
+- Architectural goal: audit existence, count, order and hierarchy of H1–H6 over `headings[]` whenever a source
+  provides sufficient information (today: the native crawler). Heading audits are a future ANALYSIS capability,
+  not implemented.
+- Screaming Frog `H1-1`, `H2-1`, `H2-2`, … stay RAW. They are partial projections of the export, not independent
+  semantic or structural entities, and no heading audit is built on them.
+- Internal → All is not mapped to `headings[]` (it does not guarantee the complete, ordered sequence); for that
+  export `headings` is `not_supported`.
 
 The canonical model must not claim more ordering information than the source actually provides.
 
@@ -291,7 +345,7 @@ STATUS: CLASSIFICATION RESOLVED
 Current classification:
 
 - Meta Robots 1 → RAW until bot attribution and configuration are verified;
-- X-Robots-Tag 1 → conditional NORMALIZED;
+- X-Robots-Tag 1 → RAW until verified (PD-9, approved; NORMALIZED candidate);
 - Indexability → TOOL-SPECIFIC;
 - Indexability Status → TOOL-SPECIFIC;
 - own indexability interpretation → future ANALYSIS;
@@ -370,7 +424,7 @@ Therefore:
 
 ## G10 — Size
 
-STATUS: CLASSIFICATION RESOLVED / SEMANTICS UNVERIFIED
+STATUS: DECIDED (PD-7) — RAW; `body_size` = `not_supported` for SF; exact semantics [VR]
 
 `Size` remains:
 
@@ -381,6 +435,9 @@ Reason:
 The available documentation and the observed relationship between `Size` and `Transferred` in the real 19.8 export are not currently consistent enough to assign canonical semantics.
 
 Do not create a canonical `body_size` field from this value until verified.
+
+Round 3: non-equivalence with `body_size` is established (the native field is the encoded body length; the
+observed Size is not). Exact Size semantics remain [VR] (PD-7).
 
 ---
 
@@ -428,6 +485,8 @@ Interpretations, proprietary metrics, heuristics or classifications belonging to
 ## NOT NEEDED
 
 Data without a justified role in the current audit architecture.
+
+RAW ≠ NOT NEEDED: RAW evidence is useful and preserved; only its canonical semantics is not yet demonstrated.
 
 Core rule:
 
@@ -515,18 +574,35 @@ until the relevant specifications and architecture gates are authorized.
 
 # Current Blocking Items
 
-The current blocking items for the next Screaming Frog implementation step are:
+The current blocking items for the first Screaming Frog integration (Internal → All, text-only) are
+(specification §30; aligned with `docs/ROADMAP.md`):
 
-1. Architecture decision for `import_metadata`;
-2. ADR-036 amendment for configuration-unknown semantics;
-3. ADR-036 clarification for heading semantics;
-4. Verification of Screaming Frog 19.8:
-   - Size semantics;
-   - extraction defaults;
-   - Status semantics;
-   - Meta Robots format;
-   - X-Robots-Tag format;
-   - Meta Refresh format.
+Architecture (structure not decided; must not be invented):
+
+1. ~~B-1 — `import_metadata` structure (OD-1)~~ — specification AUTHORIZED (V2; ADR-038 A1); implementation not authorized;
+2. B-2 — OD-9 (narrowed): where/when an import rejection is recorded and the terminal Collection status
+   (crawl completeness itself is future Coverage Analysis, not a blocker);
+3. B-3 — representation of "mapping not verified" (OD-12; ADR-036 A2.2).
+
+Empirical verification (SF 19.8, controlled site):
+
+4. B-4 — non-2xx rows without document columns (V1, OD-8); not resolved by inference;
+5. B-5 — empty vs absent text cells (V-n).
+
+User confirmation:
+
+6. B-6 — full §12.2 column table and ADR-036 D-1f (OD-7).
+
+Decided in Round 3 (no longer blocking): headings (`headings[]` NORMALIZED; SF H1-1/H2-n RAW, not mapped), conditional fields (RAW until verified),
+Size (RAW), Crawl Depth (ANALYSIS), `configuration_unknown` (decided, not implemented), 0..1 `HtmlDocument` for
+text-only, non-2xx principles (PD-4), cross-source authority (PD-10).
+
+Remaining 19.8 verifications that do not block the first integration because the affected columns stay RAW:
+V-a (Size), V-b (extraction defaults), V-d (Status), V-e / V-f (directive formats), V5 / V6 (redirects, depth),
+V7 (additional columns), V14 (truncation).
+
+Open decisions (specification §26): OD-3, OD-5, OD-6, OD-7, OD-8, OD-9 (narrowed), OD-10, OD-11, OD-12
+(OD-2 and OD-4 closed in Round 3; OD-1 specification authorized).
 
 Where verification cannot be obtained:
 
@@ -554,25 +630,27 @@ These remain future architecture/specification work.
 
 # Immediate Next Actions
 
-## Step 1
+## Step 1 (VERIFY)
 
-Review and approve the revised 63-column classification.
+Produce Screaming Frog 19.8 verification exports on a controlled site, V1 and V-n first (specification §28).
 
 ## Step 2
 
-Review and approve the `import_metadata` design.
+Run `architecture-decision` with model proposals for OD-9 (narrowed: recording of an import rejection) and
+OD-12 (mapping-not-verified state) in one session; record the resulting ADR(s).
 
 ## Step 3
 
-Create the required architecture decision(s).
+Confirm the full §12.2 column table and ADR-036 D-1f (OD-7).
 
 ## Step 4
 
-Amend ADR-036 where required.
+Confirm the reading of PD-4 for 301/302 (specification §31: "not automatically" = the 3xx status alone never
+creates a document; ADR-036 D-1j unchanged).
 
 ## Step 5
 
-Perform the remaining Screaming Frog 19.8 verification.
+Update the specification state (BLOCKED → VERIFIED only when §29.1 is met).
 
 ## Step 6
 
@@ -580,7 +658,7 @@ Re-evaluate the implementation gate.
 
 ## Step 7
 
-Only after authorization, proceed with the relevant implementation.
+Only after explicit authorization, proceed with the relevant implementation.
 
 ---
 
@@ -636,13 +714,15 @@ PHASE 1B.2: COMPLETE
 
 PHASE 1B.3a: COMPLETE
 
-SCREAMING FROG INTEGRATION: UNDER_REVIEW / BLOCKED
+SCREAMING FROG INTEGRATION: BLOCKED (SPEC-SF-001) — Round 3 completed, PD-1 … PD-10 approved,
+formalized in ADR-036 A2 and ADR-038
 
 IMPLEMENTATION: NOT AUTHORIZED
 
 NEXT:
 
-Architecture decisions
-→ verification
+VERIFY: SF 19.8 exports (V1, V-n)
+∥ architecture decisions on structure (OD-9 narrowed, OD-12); OD-1 specification authorized
+→ OD-7 confirmation
 → implementation gate
 → authorized implementation

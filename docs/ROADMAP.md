@@ -80,8 +80,13 @@ sobre HTTP + cuerpo como raws; T-17 (sin red en tests). Sin normalizers ni model
 `document_status` + `unavailable`, `HtmlDocument` + `Link`; `LinkEdge` solo en análisis; `Page` sustituido.
 Normalizer nativo por intercambio (sobre + cuerpo) con identidad determinista y `put_idempotent` (ADR-037).
 
-**1B.3b — Screaming Frog (no iniciada).** Bloqueantes: verificación V1–V15 del export de SF, activación de
-`Collection.import_metadata`, confirmación de D-1f y del alcance de los exports de enlaces.
+**1B.3b — Screaming Frog (no iniciada; especificación BLOCKED).** Especificación:
+`specifications/SF_INTEGRATION.md` (SPEC-SF-001; Round 3 completada, decisiones en ADR-036 enmienda A2 y ADR-038);
+evidencia: `research/SCREAMING_FROG.md`. Estructura de `Collection.import_metadata` (OD-1): especificación
+autorizada (V2; ADR-038 A1), implementación no autorizada. Bloqueantes (§30 de la especificación): registro del
+rechazo de un import (OD-9 acotado) y representación del estado "mapeo no verificado" (OD-12); verificaciones V1 (filas no-2xx) y V-n (texto vacío frente a ausente); confirmación de la tabla
+de columnas y de D-1f (OD-7). El alcance de los exports de enlaces (D-1c) no bloquea si se excluyen de la primera
+integración. Coverage Analysis (comparar Collections con sitemap, GSC, SF) es una capacidad futura de ANALYSIS.
 
 **Pendiente, fuera de la 1B.1:** `DataAvailability` (con `Observation`), `duplicate_of`,
 campos de `Collection` diferidos (`mode`, `source_version`, `import_metadata`…), `Run.consumed_collection_ids`

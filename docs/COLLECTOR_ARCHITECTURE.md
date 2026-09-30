@@ -193,7 +193,7 @@ Project
 | `source_version` | versión de la API o de la herramienta (Screaming Frog 19.8, `searchconsole v1`, DataForSEO `v3`) |
 | `client_version` | versión del collector (`code_version`) y de la librería cliente |
 | `credential_alias` | identidad de acceso **no secreta** (p. ej. `gsc-sa-audits`), para explicar diferencias de permisos |
-| `import_metadata` | solo para `mode = import_export`: `export_type`, `tool_version`, `tool_license` (`free` \| `paid`: en SF cambia qué columnas pueden tener datos), `ui_language`, `data_timezone`, `tool_config_ref` (config exportada del crawl o funciones activas), `header_fingerprint`. Motivo: un export real de Screaming Frog no se describe a sí mismo (sin tipo, versión, idioma ni zona horaria; ver `SOURCE_INVENTORY.md` A.5.1, SF-3, SF-7, SF-10 y SF-11) |
+| `import_metadata` | solo para `mode = import_export`: `export_type`, `tool_version`, `tool_license` (`free` \| `paid`: en SF cambia qué columnas pueden tener datos), `ui_language`, `data_timezone`, `tool_config_ref` (config exportada del crawl o funciones activas), `header_fingerprint`. Motivo: un export real de Screaming Frog no se describe a sí mismo (sin tipo, versión, idioma ni zona horaria; ver `SOURCE_INVENTORY.md` A.5.1, SF-3, SF-7, SF-10 y SF-11). Requisitos revisados para SF (modo de rendering, modo de crawl, límites, configuración de extracción y de robots; obligatorio frente a `unknown`): `specifications/SF_INTEGRATION.md` §24. Principios: **ADR-038**; estructura: **ADR-038 enmienda A1** (OD-1 V2: sobre genérico + catálogo por fuente; estados `known`/`unknown`/`not_applicable`; base `declared`/`artifact_verified`). **Esta lista de la Fase 1A queda superada:** en OD-1 V2, `ui_language` y `header_fingerprint` **no** son campos declarados: se derivan del RAW al identificar el esquema del export (`TransformationStep.parameters`). `ui_language` es el idioma de la interfaz de SF, no el del sitio. No implementado |
 | `status` | `CollectionStatus` (§6.1) |
 | `coverage` | `CoverageReport` (§6.2) |
 | `attempts[]` | `CollectionAttempt`: `at`, `outcome` (`AcquisitionOutcome`), `http_status`, `retry_after`, `message` (sin secretos) |
@@ -325,6 +325,9 @@ consultas anonimizadas").
    semiduplicados, ortografía). El normalizer decide por columna, con la config del crawl:
    función inactiva → `not_available`; función activa y celda vacía → `no_data` u `observed`
    "sin valor", según la semántica de la columna (p. ej. directivas vacías = "sin directiva").
+   Ambos casos exigen **conocer** la configuración. Si es desconocida (la documentación de SF no fija los valores
+   por defecto de la extracción), no se aplica ninguno: el campo es `not_available(configuration_unknown)`
+   (ADR-036 enmienda A2.1; decidido, no implementado). Detalle: `specifications/SF_INTEGRATION.md` §19.
 
 ---
 
@@ -422,9 +425,10 @@ Detalle en `COMPETITOR_MODEL.md`. `CompetitorObservation` **no** es un modelo ap
 - `Page` (Fase 0) sirve para el snapshot on-page de una URL HTML. Un crawl produce además
   recursos no HTML (imágenes, CSS, PDF), redirecciones y **aristas** de enlace (origen,
   destino, anchor, posición, nofollow).
-- **Propuesta:** `CrawlResource` (cualquier URL descubierta: status, content type,
-  redirect target, indexabilidad, profundidad) + `LinkEdge` (grafo). `Page` queda como
-  vista on-page de un `CrawlResource` HTML.
+- *(Histórico, sustituido por ADR-036)* **Propuesta de la Fase 1A:** `CrawlResource` (cualquier URL descubierta:
+  status, content type, redirect target, indexabilidad, profundidad) + `LinkEdge` (grafo). `Page` queda como
+  vista on-page de un `CrawlResource` HTML. ADR-036 la sustituyó: la indexabilidad no es un hecho normalizado (D-1h),
+  `LinkEdge` no se persiste y `Page` se eliminó.
 - Los logs **no** necesitan entidad propia: son `Observation`s agregadas (hits por URL, bot,
   día y status) con `measurement_kind = log_observation`. Las líneas de log crudas se quedan en raw.
 - **D-1 decidida en ADR-036 (1B.3a):** `CrawlResource` + `HtmlDocument` (+ `Link`); `LinkEdge` es análisis

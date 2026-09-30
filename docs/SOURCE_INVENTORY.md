@@ -100,23 +100,31 @@ Hallazgos que condicionan el normalizer:
 | # | Hallazgo | Consecuencia de diseño |
 |---|---|---|
 | SF-1 | Codificación **UTF-8 con BOM** | leer con `utf-8-sig` |
-| SF-2 | **El separador decimal depende del idioma de la interfaz de SF** (misma máquina y mismo SO): coma en ES (`0,123`), punto en EN (`0.123`) en `Response Time`, `Average Words Per Sentence`, `Flesch Reading Ease Score`, `Text Ratio` y `% of Total`. `HTTP Version` es siempre `1.1` | parseo numérico por columna según `ui_language`; `HTTP Version` es texto. Tras normalizar el separador, los valores calculados son **idénticos** entre idiomas (194/194 en las 4 columnas no volátiles): el idioma cambia el formato, no el cálculo |
+| SF-2 | **En los 3 exports 19.8 analizados** (misma máquina y mismo SO), los exports con interfaz ES usan coma decimal (`0,123`) y el EN punto (`0.123`) en `Response Time`, `Average Words Per Sentence`, `Flesch Reading Ease Score`, `Text Ratio` y `% of Total`; `HTTP Version` es `1.1` en todos [O]. **No verificado** que dependa en general del idioma de la interfaz (y no de otros factores), ni para otras versiones, exports, idiomas, máquinas o locales | parseo numérico según el **esquema de export verificado** identificado por las cabeceras (`specifications/SF_INTEGRATION.md` §34.9–§34.10); `HTTP Version` es texto. Tras normalizar el separador, los valores calculados coinciden entre EN y ES en este dataset (194/194 en las 4 columnas no volátiles) [O] |
 | SF-3 | `Marca temporal del rastreo` con formato `YYYY-MM-DD HH:MM:SS` **sin zona horaria** | la `Collection` debe registrar la zona horaria de la máquina que rastreó; sin ella, el normalizer no puede producir `UtcDatetime` (los modelos rechazan fechas sin zona, que es lo correcto) |
-| SF-4 | `Last Modified` es la cabecera HTTP tal cual (`Www, DD Mmm YYYY HH:MM:SS GMT`), vacía si el servidor no la envía | parsear con el formato de fecha HTTP; vacío → `no_data` (el servidor no la envía), no `not_available` |
+| SF-4 | `Last Modified` es la cabecera HTTP tal cual (`Www, DD Mmm YYYY HH:MM:SS GMT`), vacía si el servidor no la envía | parsear con el formato de fecha HTTP; vacío → `no_data` (el servidor no la envía), no `not_available`, **siempre que la configuración de extracción sea conocida** (ver `specifications/SF_INTEGRATION.md` §19) |
 | SF-5 | `Hash` = MD5 en hex **sin ceros a la izquierda** (valores de 31 y 30 caracteres) | rellenar con ceros hasta 32 antes de comparar o deduplicar |
 | SF-6 | **Valores traducidos** (mapeo verificado URL a URL): `Indexable`↔`Indexable`, `No indexable`↔`Non-Indexable`; `Error de cliente`↔`Client Error`; `Lectura`/`Readability`: `Muy fácil`↔`Very Easy`, `Fácil`↔`Easy`, `Bastante fácil`↔`Fairly Easy`, `Normal`↔`Normal`, `Bastante difícil`↔`Fairly Hard`, `Difícil`↔`Hard` (`Muy difícil`↔`Very Hard`: `VERIFICATION_REQUIRED`, no aparece en la sección rastreada en EN). `Status` es la frase HTTP en inglés en ambos idiomas (`OK`, `Not Found`) | mapeo de **valores** por idioma → enums canónicos (`indexable` / `non_indexable`, `client_error`, `readability_band`) |
 | SF-7 | **Columnas vacías al 100 %** que dependen de funciones de SF: `Link Score` (necesita el paso *Crawl Analysis*), `Semiduplicados (N.º)` y `Coincidencia de similitud más cercana` (configuración de near duplicates + Crawl Analysis), `Errores ortográficos` y `Errores gramaticales` (revisión ortográfica desactivada) | una celda vacía **no** significa "no hay". Sin la configuración del crawl no se distingue "desactivado" de "sin valor" → la `Collection` debe guardar la configuración de SF (fichero de config exportado o, como mínimo, qué funciones estaban activas). Esas columnas → `not_available` (no configurado), nunca `zero_value` |
-| SF-8 | En directivas, vacío = etiqueta ausente (`Meta robots 1`, `X-Robots-Tag 1`, `Meta Refresh 1`, `rel="next"/"prev"`, amphtml): 100 % vacías en este sitio | aquí sí: vacío con crawl completo = `observed` "sin directiva" |
+| SF-8 | Columnas de directivas y enlaces declarados (`Meta robots 1`, `X-Robots-Tag 1`, `Meta Refresh 1`, `rel="next"/"prev"`, amphtml): 100 % vacías en este sitio | **Corregido (SF Round 2, G2):** la documentación de SF no fija qué extracciones están activas por defecto, así que una celda vacía solo es "sin directiva" si la configuración del crawl es conocida. Sin configuración, la celda vacía **no** es ausencia observada (sería `not_available(configuration_unknown)`, ADR-036 A2.1). Además, estas columnas quedan en RAW hasta verificarse (PD-9; `specifications/SF_INTEGRATION.md` §19, §33.2) |
 | SF-9 | Longitudes a 0 con texto vacío (`Longitud de meta keywords 1` = 0 con `Meta Keywords 1` vacío) | la longitud es derivada: se recalcula desde el texto; el 0 de SF no se toma como observación independiente |
 | SF-10 | **El conjunto de columnas depende de los datos o de la config**: `sf_utils.py` espera `H1-2`, que **no existe** en este export; `H2-2` sí existe | columnas **requeridas** frente a **opcionales**; si falta una requerida, error explícito; si falta una opcional, `not_available`; se guarda la huella de la cabecera (hash de la lista de columnas) en la collection |
-| SF-11 | El export **no dice qué es**: ni tipo de export, ni versión de SF, ni idioma, ni configuración | la `Collection` de import debe declarar `export_type`, `sf_version`, `ui_language`, `crawl_timezone` y la config; el nombre del fichero no es fiable |
-| SF-12 | Incluye recursos no HTML (`application/javascript`) | `CrawlResource` para todo; `Page` solo para HTML |
+| SF-11 | El export **no dice qué es**: ni tipo de export, ni versión de SF, ni configuración; el idioma de la interfaz solo se deduce de las cabeceras | la `Collection` de import declara `export_type`, `sf_version`, `crawl_timezone` y la configuración en `import_metadata` (ADR-038 A1). `ui_language` (idioma de la interfaz de SF, **no** el del sitio) **no** se declara: se deriva al identificar el esquema del export (`specifications/SF_INTEGRATION.md` §34.9). El nombre del fichero no es fiable |
+| SF-12 | Incluye recursos no HTML (`application/javascript`) | `CrawlResource` para todo; `HtmlDocument` solo si hay representación HTML (ADR-036; el modelo `Page` ya no existe) |
 | SF-13 | **Columnas volátiles entre crawls** (misma sección, dos crawls, distinto idioma de interfaz): `Response Time` (192/194 distintos), `Transferred (bytes)` (142/194), `Hash` (191/194 distintos incluso con relleno: el HTML del sitio cambia entre peticiones), `Crawl Timestamp`. Estables: status, indexabilidad, títulos, headings, enlaces, profundidad y tamaño | el `Hash` de SF **no sirve** para detectar cambios de contenido entre crawls en sitios con HTML dinámico; el tiempo de respuesta es una muestra puntual, no una métrica estable. Dos imports del mismo sitio nunca serán duplicados byte a byte (`duplicate_of` no aplica a crawls) |
 | SF-14 | `sf_utils.py` tiene **4 nombres EN que no existen** en el export real: `Response` (real: `Status`), `Near Duplicates` (real: `No. Near Duplicates`), `Size (Bytes)` (real: `Size (bytes)`), `Transferred (Bytes)` (real: `Transferred (bytes)`) | el código existente pierde esas columnas en silencio al leer un export EN o al renombrar uno ES (`rename_columns` solo avisa). No se corrige en el repo existente (fuera de alcance); el mapeo del toolkit usa los nombres verificados |
 
-**Mapeo de columnas (ES y EN verificados, SF 19.8; formato numérico según `ui_language`):**
+**Mapeo de columnas (ES y EN verificados, SF 19.8; formato numérico según el esquema de export verificado, SF-2):**
 
-| # | ES | EN | Tipo / formato | Destino canónico propuesto |
+> **SUPERSEDED — columna "Destino canónico propuesto".** Es la propuesta de la Fase 1A, anterior a ADR-036 y a la
+> revisión de Screaming Frog. Apunta a modelos y campos que no existen (`Page`, `Observation`,
+> `CrawlResource.indexability`, `status_reason`, `depth`…) y normaliza interpretaciones de SF que ADR-036 D-1h
+> prohíbe normalizar (Indexability, Word Count, Hash, agregados de enlaces). **No debe usarse para implementar.**
+> La clasificación vigente (RAW / NORMALIZED / ANALYSIS / TOOL-SPECIFIC / NOT NEEDED) y el mapeo candidato están en
+> [`specifications/SF_INTEGRATION.md`](specifications/SF_INTEGRATION.md) §12–§13 (STATUS: BLOCKED); la evidencia, en
+> [`research/SCREAMING_FROG.md`](research/SCREAMING_FROG.md). Las columnas ES/EN, tipo y formato siguen siendo válidas.
+
+| # | ES | EN | Tipo / formato | Destino canónico propuesto (Fase 1A, SUPERSEDED) |
 |---|---|---|---|---|
 | 0 | Dirección | Address | URL | `CrawlResource.url` |
 | 1 | Tipo de contenido | Content Type | texto (`text/html; charset=utf-8`) | `CrawlResource.content_type` (+ charset) |
@@ -138,7 +146,7 @@ Hallazgos que condicionan el normalizer:
 | 17 | Longitud de H2-1 | H2-1 Length | entero | derivado |
 | 18 | H2-2 | H2-2 | texto | `Page.headings["h2"]` |
 | 19 | Longitud de H2-2 | H2-2 Length | entero | derivado |
-| 20 | Meta robots 1 | Meta Robots 1 | texto (vacío = sin directiva) | `Observation` (directivas) |
+| 20 | Meta robots 1 | Meta Robots 1 | texto (vacío: ver SF-8) | `Observation` (directivas) |
 | 21 | X-Robots-Tag 1 | X-Robots-Tag 1 | texto | `Observation` (directivas) |
 | 22 | Meta Refresh 1 | Meta Refresh 1 | texto | `Observation` |
 | 23 | Elemento de enlace canónico 1 | Canonical Link Element 1 | URL | `Page.canonical` |

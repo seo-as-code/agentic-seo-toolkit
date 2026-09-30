@@ -8,8 +8,9 @@ Estado:
 - ADR-033: **aceptada e implementada** (migración previa a la Fase 1B.1);
 - ADR-034: **aceptada e implementada** (infraestructura de adquisición, Fase 1B.1). Implementa parte de ADR-025, ADR-026 y ADR-028;
 - ADR-035: **aceptada e implementada** (Website/HTTP + native crawler, Fase 1B.2);
-- ADR-036: **aceptada con enmienda e implementada** (modelo normalizado de crawl, D-1, Fase 1B.3a);
-- ADR-037: **aceptada e implementada** (escritura idempotente en storage, Fase 1B.3a).
+- ADR-036: **aceptada con enmienda e implementada** (modelo normalizado de crawl, D-1, Fase 1B.3a). **Enmienda A2** (Screaming Frog, Round 3): aceptada, **no implementada**;
+- ADR-037: **aceptada e implementada** (escritura idempotente en storage, Fase 1B.3a);
+- ADR-038: **aceptada con enmienda A1** (estructura de `import_metadata`, OD-1 V2; opción A de cobertura); **no implementada** (contexto de importación y cobertura en fuentes `import_export`).
 
 ---
 
@@ -419,6 +420,21 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - pendiente (no bloquea): renombrar `canonical_robots_path` (no es una URL, pero usa la palabra "canonical").
 - **Pruebas:** `tests/test_crawl_normalization.py`, `tests/test_web_html.py`, `tests/test_storage_idempotency.py` (ver ADR-037).
 - **Preguntas abiertas (1B.3b):** verificación V1–V15 del export de Screaming Frog; activación de `Collection.import_metadata`; D-1f; alcance de los exports de enlaces (D-1c).
+- **Enmienda A2 (revisión de Screaming Frog, Round 3; aprobada por el usuario — PD-1, PD-2, PD-3). Implementación: pendiente, NO autorizada.** Detalle y evidencia: `specifications/SF_INTEGRATION.md` §19, §22, §33.
+  - **A2.1 — `configuration_unknown`:** nuevo **motivo** de `not_available` (no es un nivel nuevo de `Unavailability`). Significa: la fuente puede dar el campo, pero no se sabe si la extracción estaba activa en esta adquisición. Reglas de no sustitución:
+    - `feature_disabled` exige una configuración **conocida** que desactiva la extracción; no sustituye a `configuration_unknown`;
+    - `not_supported` significa que la fuente no provee el campo con la semántica canónica; no sustituye a `configuration_unknown`;
+    - la ausencia observada (campo fuera de `unavailable`) exige capacidad **y** configuración conocidas;
+    - un elemento presente y vacío (`observed_empty`) es un **valor** (`""`), no un estado de disponibilidad.
+    - El enum `UnavailableReason` del código **todavía no** tiene este valor: se añadirá solo cuando se autorice la implementación.
+  - **A2.2 — Estado de mapeo ≠ ausencia:** "la fuente dio el dato y está en el RAW, pero su mapeo canónico no está verificado" es un estado de **verificación/mapeo**, no de ausencia, y no se representa con `not_available` ni `not_supported`. **Representación: BLOCKED (OD-12).** Conflicto registrado con D-1e: hoy un campo fuera de `unavailable` es autoritativo (ausencia observada) y todo lo que va en `unavailable` es ausencia; ninguna de las dos opciones describe este estado. Hasta decidirlo, **ningún normalizer** puede emitir objetos con campos en ese estado.
+  - **A2.3 — Encabezados y listas truncadas por la fuente (aclara D-1e e I-14):**
+    - **`HtmlDocument.headings[]` es NORMALIZED** y es la representación **canónica** de la estructura H1–H6 del documento: todos los encabezados, en orden documental, con su nivel y su texto (los vacíos incluidos). Es la base sobre la que el Toolkit audita la **existencia, cantidad, orden y jerarquía** de H1–H6 cuando una fuente aporta información suficiente (hoy, el crawler nativo, ADR-036).
+    - Una lista `not_available(source_truncated)` es una cota inferior **en orden documental**, es decir, un **prefijo** de la lista completa. Si la fuente no garantiza esa secuencia, el campo **no se mapea**.
+    - Consecuencia para Screaming Frog Internal → All: `H1-1`, `H2-1`, `H2-2`… **permanecen RAW**. Son proyecciones parciales del export (primeras apariciones por nivel), **no** entidades semánticas ni estructurales independientes: no existe un concepto canónico "H1-1" ni "primer H1" separado de `headings[]`. El export no garantiza la secuencia completa y ordenada, así que **no** se mapea a `headings[]`; para esa fuente, `headings` es `not_supported`.
+  - **A2.4 — Cardinalidad de `HtmlDocument`:** se **confirma** 0..1 por recurso (`document_id_for(resource_id)`) para integraciones de una sola representación (p. ej. Text Only). Antes de integrar rendering, un ADR nuevo deberá distinguir `raw_html` de `rendered_dom` y vincular cada representación renderizada a su ejecución/contexto de rendering. **Sin cambio de modelo ahora.**
+  - **Alternativas descartadas:** usar `feature_disabled` o `not_supported` para configuración desconocida (afirmarían algo falso); crear un nivel nuevo de `Unavailability` (duplica la estructura: es un motivo, no un nivel); mapear columnas por nivel a `headings` con `source_truncated` (inventaría un orden); cambiar ya la cardinalidad (sin necesidad hasta el rendering).
+  - **Consecuencias:** la especificación de SF queda sin bloqueo de ausencia por configuración; queda bloqueada por A2.2 (OD-12) para los campos con mapeo no verificado.
 
 ### ADR-037 — Escritura idempotente en storage (`put_idempotent`) (Fase 1B.3a)
 - **Estado:** aceptada (opción C) e implementada.
@@ -442,6 +458,41 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - que solo `executed_at` se ignora;
   - que la línea guardada se revalida;
   - un `RawArtifact` idéntico reescrito tras cerrar su collection: no-op, porque la comparación va antes que las comprobaciones de ciclo de vida.
+
+### ADR-038 — Contexto de importación y cobertura del crawl en fuentes `import_export` (revisión de Screaming Frog, Round 3)
+- **Estado:** principios **aceptados** (PD-5, PD-6); **estructura aceptada en la enmienda A1** (OD-1 V2, autorización documental del usuario); implementación **NO autorizada**. Sigue abierto OD-9 acotado (registro del rechazo de un import).
+- **Contexto:** un export de una herramienta externa (Screaming Frog 19.8) no se describe a sí mismo: no contiene versión, tipo de export, idioma de la interfaz de SF (que no es el idioma del sitio ni del documento), zona horaria, modo de crawl, modo de rendering, límites ni configuración (`SOURCE_INVENTORY.md` SF-11; `specifications/SF_INTEGRATION.md` §11). ADR-025 previó `import_metadata` en `Collection` y ADR-034 lo difirió. Además, en un import, el estado de la `Collection` y la completitud del crawl que produjo el fichero son cosas distintas.
+- **Problema:** sin contexto explícito el dataset se interpreta mal (vacíos, fechas, representación, cobertura); y sin separar "importación completa" de "crawl completo" se emitirían conclusiones de ausencia falsas.
+- **Decisión — contexto de importación (PD-5):**
+  1. toda `Collection` de modo `import_export` conserva un **contexto de importación explícito** (`import_metadata`, el campo previsto en ADR-025 y diferido en ADR-034);
+  2. se distinguen **campo obligatorio** (debe estar presente; su valor puede ser `unknown`) y **valor conocido obligatorio** (presente y distinto de `unknown`);
+  3. `unknown` es una declaración explícita; **omitir un campo obligatorio invalida el import**; omitir ≠ `unknown`;
+  4. **`unknown` ≠ `false`**: una opción de configuración desconocida nunca se representa como desactivada;
+  5. la información necesaria para interpretar o reproducir el dataset no se omite en silencio;
+  6. el nombre del fichero y las notas del operador son **informativos** (sin efecto semántico);
+  7. la lista de campos y qué valores deben ser conocidos es **específica de cada fuente** y se fija en su especificación (Screaming Frog: `specifications/SF_INTEGRATION.md` §24).
+- **Decisión — cobertura (PD-6):**
+  1. en un import, `Collection.status` describe la **adquisición/importación del artefacto**, no la completitud del crawl de la herramienta;
+  2. la cobertura del crawl es una **dimensión separada**; no se infiere del número de filas;
+  3. si no se puede saber si el crawl estaba truncado, se conserva como `unknown` **solo** en el contexto de importación; nunca como `truncated = false`. *(Enmienda A1: se retira la copia a `CoverageReport.known_gaps` que decía la redacción original.)*
+  4. ADR-035 K-4 no cambia: el `CoverageReport` de una collection describe **exclusivamente su** adquisición/ingesta y no representa la completitud del crawl de la herramienta;
+  5. **Coverage Analysis** (comparar Collections con universos de referencia como sitemap, GSC o SF) es una capacidad **futura de ANALYSIS, no implementada**. Que una URL falte en SF **no** significa que SF debiera haberla rastreado.
+- **BLOCKED en la redacción original → resuelto por la enmienda A1:** forma de `import_metadata`, participación en `request_fingerprint`, cita desde la provenance y cobertura del crawl. **Sigue BLOCKED (OD-9 acotado):** en qué fase y dónde se registra el rechazo de un import (esquema no identificado, contexto inválido) y qué estado terminal recibe la Collection.
+- **Alternativas descartadas:** deducir el contexto del fichero o de su nombre (el export no lo contiene; SF-11); omitir los valores desconocidos (pierde la distinción omitido/desconocido); booleanos con `false` por defecto (convierte "desconocido" en "desactivado"); `Collection.status` = completitud del crawl (no se puede conocer desde el fichero y mezcla dos adquisiciones); fijar `truncated = false` cuando se desconoce; inferir el truncado comparando el número de filas con el límite de URLs.
+- **Consecuencias:** ningún import de Screaming Frog puede implementarse sin autorización; los futuros imports (otras herramientas `import_export`) siguen los mismos principios. El normalizer CSV de GSC de la Fase 0 (vertical slice) no cambia.
+- **Compatibilidad:** sin cambios de código; `Collection.import_metadata` sigue sin existir en el modelo.
+- **Enmienda A1 — Estructura de `import_metadata` y cobertura (OD-1 V2; autorización documental del usuario). Implementación: NO autorizada.** Detalle: `specifications/SF_INTEGRATION.md` §34.
+  - **Ubicación:** `Collection.import_metadata`; no en `Source` (proveedor persistente) ni en `RawArtifact` (bytes). Solo `export_type` entra además en `request` (y en `request_fingerprint`).
+  - **Sobre genérico + catálogo por fuente:** `ImportMetadataEnvelope` (`catalog` con versión, `declared_by`, `notes`, `entries`). Cada entrada está en exactamente uno de `known` | `unknown` | `not_applicable`; `value` y `basis` existen si y solo si es `known`; `basis` ∈ {`declared`, `artifact_verified`} (`known` ≠ verificado; `artifact_verified` exige `evidence` de un RawArtifact de la misma Collection); `not_applicable` exige justificación. A nivel genérico ningún campo de contenido es obligatorio: lo fija el catálogo de cada fuente y export. Sin modelos Pydantic específicos por ahora.
+  - **Capas:** `configuration_unknown` es una consecuencia en los datos (ADR-036 A2.1) de una entrada de configuración en `unknown`; `mapping_unverified` pertenece al mapeo (OD-12). Ninguno es estado de una entrada.
+  - **Declarado frente a derivado:** nada derivable de forma determinista del RAW se declara (encoding, delimitador, cabeceras y su huella, número de filas, marcas temporales e intervalo observado, hashes, nombre y tipo del fichero, esquema de export y su `ui_language`). Se registra en `TransformationStep.parameters` o en `RawArtifact`.
+  - **`ui_language`:** idioma de la interfaz/export de SF; contexto del proceso de importación; se deriva al identificar el esquema del export; no es entrada declarada; **no** es el idioma de la web, del documento ni del contenido y **no** alimenta `HtmlDocument.html_lang` (que sigue siendo exclusivamente `<html lang>`, ADR-036, sin cambios).
+  - **Identificación del esquema:** el import se rechaza si las cabeceras no corresponden a un esquema verificado, corresponden a varios con semántica distinta, faltan columnas exigidas, hay columnas no reconocidas o el esquema contradice la versión o el tipo de export declarados. El motivo es que no puede garantizarse la interpretación semántica de las columnas.
+  - **Sin inferencia:** `licence` no infiere `url_limit` ni `rendering_mode`; el número de filas no demuestra truncado; `unknown` ≠ `false`; la ausencia de una columna no implica `feature_disabled`.
+  - **Opción A (cobertura):** `CoverageReport` representa exclusivamente la cobertura de adquisición/ingesta; `truncation` permanece en `import_metadata` y no se copia a `CoverageReport.known_gaps`; `known_gaps` no expresa incertidumbre sobre la completitud del crawl; la completitud del crawl pertenece a la futura Coverage Analysis y no se infiere de `Collection.status`, del número de filas, de `truncation` ni del número de URLs importadas.
+  - **Inmutabilidad y provenance:** `import_metadata` se fija al crear la Collection y no cambia entre revisiones (una corrección = nueva Collection con los mismos bytes); el paso de normalización registra una huella determinista del sobre y la versión del catálogo.
+  - **Alternativas descartadas:** modelo Pydantic por fuente; estados `configuration_unknown` o `mapping_unverified` en la metadata; declarar lo derivable; metadata revisable; metadata dentro de `request`; `CoverageReport` como representación de la completitud del crawl (opción B, contradice ADR-035 K-4).
+  - **Sigue abierto:** OD-9 acotado (arriba); A2 (cuándo un fichero de configuración ingerido puede fundamentar `artifact_verified`, V-c); claves del catálogo pendientes de V-b y V-k.
 
 ### Decisiones sin cambio estructural
 - **H-8 — `ProducerType`:** **confirmación**, no cambio. Se mantiene el modelo existente y sus restricciones: `REPORTER` puede producir `AuditReport` pero no `Evidence` (ADR-023).
