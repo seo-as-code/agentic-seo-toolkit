@@ -2,7 +2,7 @@
 
 Inventario de **solo lectura** hecho en la Fase 0. Ningún proyecto existente se ha modificado.
 Estrategia: `capacidad existente → adapter → contrato interno` (ADR-001).
-Siguiendo la regla de confidencialidad de `geo-visibility-toolkit/AGENTS.md` §12, los
+Siguiendo las reglas de confidencialidad establecidas en `docs/DATA_GOVERNANCE.md`, los
 scripts específicos de un cliente se describen de forma genérica.
 
 Estado: **P** = en producción/uso real · **E** = exploratorio/demo · **C** = específico de un cliente (reutilizar la lógica, no el script).

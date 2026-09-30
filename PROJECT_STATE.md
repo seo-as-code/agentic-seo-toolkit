@@ -23,6 +23,17 @@ DISCOVER
 The repository is the durable source of project state and decisions.
 Conversation history is not authoritative when it conflicts with repository documentation.
 
+## Repository Independence and Data Governance
+
+The repository is being prepared to live outside its current parent folder (`parent-workspace/`) as a
+fully independent project. The physical move has not happened yet; no architecture, contract or
+code changes are involved.
+
+- The original Phase 0 specification is kept as a byte-identical historical record in
+  `docs/history/FASE-0-agentic-seo-toolkit.md` (see `docs/history/README.md`).
+- `docs/DATA_GOVERNANCE.md` is the single normative source for confidentiality and data handling;
+  the toolkit no longer depends on another repository's rules (`AGENTS.md` §23).
+
 ---
 
 # Current Phase Status

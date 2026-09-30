@@ -4,7 +4,7 @@
 > nada que requiera credenciales. Complementa `REUSE_INVENTORY.md` (Fase 0) con una
 > clasificación por capacidad.
 > Confidencialidad: los scripts o datos específicos de clientes se describen de forma
-> genérica (regla §12 de `geo-visibility-toolkit/AGENTS.md`).
+> genérica, siguiendo las reglas de confidencialidad establecidas en `docs/DATA_GOVERNANCE.md`.
 
 **Clasificación:**
 - **REUSE** — se usa tal cual (o su esquema o conocimiento sin cambios);

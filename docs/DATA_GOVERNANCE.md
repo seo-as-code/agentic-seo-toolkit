@@ -1,26 +1,40 @@
 # Gobierno de datos y confidencialidad
 
-Alineado con las reglas de confidencialidad de `geo-visibility-toolkit/AGENTS.md` (§12).
+Este documento es la **fuente normativa** de las reglas de confidencialidad y gobierno de datos
+de este repositorio. No depende de las reglas de ningún otro repositorio.
 
 ## Reglas
 
 1. **Los datos de clientes nunca van a git.** `data/`, `output/`, `.env`, `config/*.yaml`
    (salvo `project.example.yaml`), `*.pickle` y ficheros de credenciales están en `.gitignore`.
+   Tampoco se hace commit de registros de ejecución ni de crawls con datos reales, de tokens OAuth
+   ni de credenciales, aunque estén fuera de esas rutas.
 2. **Los fixtures son siempre sintéticos o anonimizados.** `tests/fixtures/gsc_sample.csv`
    usa `example.com` (dominio reservado) y consultas inventadas.
 3. **Sin nombres reales en salidas públicas.** No se usan nombres de clientes, de empresas
    a las que se ha aplicado ni de prospectos en docs, informes públicos, ejemplos ni commits.
-   Se usan sectores o nombres en clave.
-4. **`Project.confidentiality`** (`public` | `client_confidential` | `anonymized`) controla qué
+   Se anonimiza con etiquetas de sector o nombres en clave.
+4. **No se propagan nombres heredados.** Los repositorios hermanos, los datos y las carpetas
+   antiguas pueden contener nombres reales (en rutas, nombres de fichero o contenido): no se copian
+   a ficheros nuevos, docs, ejemplos, fixtures ni commits de este repositorio.
+5. **Se reproduce la metodología, no la identidad.** Lo que se reutiliza de un trabajo con un
+   cliente es el método, el esquema o el protocolo, nunca sus nombres, dominios ni datos.
+6. **Las salidas ocultan la identidad del sitio auditado.** En docs, informes, ejemplos, logs
+   compartidos y mensajes de commit se redactan los dominios rastreados, los nombres y los IDs de
+   cliente y el texto real del sitio.
+7. **Los exports reales no salen de su carpeta ignorada.** Exports y datasets reales (por ejemplo
+   `data/sf_sample/`) viven solo en carpetas ignoradas por git y nunca entran en el repositorio,
+   en los tests ni en la documentación.
+8. **`Project.confidentiality`** (`public` | `client_confidential` | `anonymized`) controla qué
    puede salir en un informe público. Por defecto es `client_confidential`. Un `Reporter`
    público (fase futura) debe rechazar proyectos `client_confidential`.
-5. **GA4 y analítica:** solo agregados. Está prohibido almacenar IDs de usuario, client IDs,
+9. **GA4 y analítica:** solo agregados. Está prohibido almacenar IDs de usuario, client IDs,
    IPs o cualquier identificador personal en `AnalyticsData` u otro modelo.
-6. **Secretos:** nunca en modelos, provenance ni logs. `agentic_seo.logging.RedactingFilter`
+10. **Secretos:** nunca en modelos, provenance ni logs. `agentic_seo.logging.RedactingFilter`
    redacta claves de `extra` que contienen `password`, `secret`, `token`, `api_key`,
    `authorization` o `credential`. Los parámetros que se guardan en `TransformationStep.parameters`
    no deben incluir credenciales.
-7. **Métricas:** no se inventan métricas de clientes para documentos públicos.
+11. **Métricas:** no se inventan métricas de clientes para documentos públicos.
 
 ## Rastreo con el native crawler (ADR-035)
 

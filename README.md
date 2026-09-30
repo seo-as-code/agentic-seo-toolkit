@@ -1,6 +1,6 @@
 # Agentic SEO Toolkit
 
-> **Fase 0 — Arquitectura, contratos y vertical slice.** Especificación: `parent-workspace/docs/specs/FASE-0-agentic-seo-toolkit.md` (v3.1).
+> **Fase 0 — Arquitectura, contratos y vertical slice.** Especificación: [`docs/history/FASE-0-agentic-seo-toolkit.md`](docs/history/FASE-0-agentic-seo-toolkit.md) (v3.1, registro histórico).
 
 ## Qué es
 

@@ -531,3 +531,11 @@ Identify:
 The objective is not speed of implementation.
 
 The objective is correctness of the system.
+
+---
+
+# 23. Confidentiality and Data Governance
+
+Confidentiality and data-handling rules are defined in `docs/DATA_GOVERNANCE.md`.
+
+That document is the normative source for this repository. Read it before handling client data, real exports, crawls, credentials or any public output.

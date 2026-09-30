@@ -99,7 +99,7 @@ Documentation describes what the provider *claims*. The real data shows *how it 
   - relationships between fields;
   - which fields are derivable from others (verify numerically, do not assume).
 - If no real data exists yet, mark **[VR]**. Do not invent a structure, and do not implement against a hypothetical one without declaring it.
-- **Confidentiality** (`geo-visibility-toolkit/AGENTS.md` §12, `docs/DATA_GOVERNANCE.md`):
+- **Confidentiality** — `docs/DATA_GOVERNANCE.md` is the single normative source; the points below are an operational summary and do not add or override rules:
   - real client datasets live in git-ignored folders (e.g. `data/`) and never enter the repository, tests or docs;
   - in outputs, redact crawled domains, client names, IDs and site text;
   - test fixtures are always synthetic (`example.com`).
