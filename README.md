@@ -108,7 +108,7 @@ docs/              ARCHITECTURE, DATA_MODEL, DECISIONS, ROADMAP, REUSE_INVENTORY
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): capas, flujo de datos y provenance.
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md): modelos, taxonomías y semántica de `confidence`.
-- [docs/DECISIONS.md](docs/DECISIONS.md): ADR-001 a ADR-037 y asuntos abiertos (OI-003).
+- [docs/DECISIONS.md](docs/DECISIONS.md): ADR-001 a ADR-039, ADR-040 a ADR-043 propuestas, y asuntos abiertos (OI-003).
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases 0 a 8.
 - [docs/REUSE_INVENTORY.md](docs/REUSE_INVENTORY.md): capacidades reutilizables de los proyectos existentes.
 - [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md): confidencialidad, PII y retención.

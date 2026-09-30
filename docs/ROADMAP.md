@@ -5,7 +5,8 @@ PHASE 0  Architecture, Contracts & Vertical Slice         (cerrada, commit 5ac51
    ↓
 PHASE 1A Data Sources, Search Intelligence & Collector Architecture (diseño)  (cerrada)
    ↓
-PHASE 1B Adquisición: 1B.1, 1B.2 y 1B.3a (cerradas) → 1B.3b Screaming Frog  ← siguiente
+PHASE 1B Adquisición: 1B.1, 1B.2 y 1B.3a (cerradas); 1B.3b Screaming Frog aparcada
+         ← siguiente: infraestructura genérica compartida (SPEC-PIPE-001 + SPEC-PIPE-002, en especificación)
    ↓
 PHASE 2  Normalization & Analysis (almacenamiento columnar: ADR-032 diferida)
    ↓
@@ -50,6 +51,36 @@ Entregables: `SOURCE_INVENTORY.md`, `SOURCE_CAPABILITY_MATRIX.md`, `COLLECTOR_AR
 Ninguna credencial externa es requisito actual: todo se valida primero con fixtures, exports
 o datos de prueba, y las credenciales reales llegan después mediante integration tests.
 
+## Secuencia de desarrollo (tras aparcar Screaming Frog)
+
+Decidida por el usuario el 2026-09-30. Sustituye el orden de fuentes de la lista de la Fase 1B como camino crítico.
+
+1. **Infraestructura genérica compartida**, diseñada y estabilizada antes de cualquier fuente nueva:
+   `Source → Collection → RawArtifact → Normalizer → NormalizationOutcome → Run → Analyzer → Observation`.
+   Se especifica de forma conjunta en dos documentos:
+   - [`specifications/PIPELINE_ACQUISITION_NORMALIZATION.md`](specifications/PIPELINE_ACQUISITION_NORMALIZATION.md)
+     (SPEC-PIPE-001: catálogos, contratos de collector y de normalización, `NormalizationOutcome`, `mapping_unverified`;
+     incluye la 1B.4 y la implementación de ADR-039);
+   - [`specifications/ANALYSIS_ENTRY.md`](specifications/ANALYSIS_ENTRY.md) (SPEC-PIPE-002: entradas del Run,
+     `Analyzer`, `Observation`, `DataAvailability`; cierra OI-003).
+
+   Se implementa por capas: primero SPEC-PIPE-001 y después SPEC-PIPE-002.
+2. **Validación de la arquitectura con el vertical slice del crawler nativo**, sin fuentes nuevas.
+3. **Dominio Search/SEO (GSC):** importación, normalización, `SearchPerformance`, análisis y findings de Search/SEO.
+   Hasta esta fase, GSC solo se usa como caso de referencia conceptual para validar el contrato genérico de
+   importación (SPEC-PIPE-001 §10); no se implementa.
+4. **Dominio AI Visibility (GEO):** importación, normalización, observaciones de AI visibility, métricas y findings de
+   AI Visibility. Fase independiente y posterior; **no se adelanta** (prioridad P2 sin cambios). La naturaleza de
+   `AIVisibilityObservation` sigue abierta: se decide después del contrato general de `Observation` y del análisis
+   del dominio GEO.
+
+Reglas de separación:
+
+- GSC y GEO son **dominios independientes**. Reutilizan la infraestructura genérica de adquisición, normalización y
+  análisis, pero **no comparten** modelos de dominio, métricas ni lógica de análisis.
+- No se implementan simultáneamente por defecto. Que puedan planificarse en paralelo no significa que se mezclen.
+- Screaming Frog sigue aparcada (1B.3b) y no forma parte de esta secuencia.
+
 ## Fase 1B
 
 ```text
@@ -59,7 +90,7 @@ o datos de prueba, y las credenciales reales llegan después mediante integratio
       └── 1B.1.3 Storage + idempotency
 1B.2  Website / HTTP + Native Crawler                          (cerrada, ADR-035; solo adquisición)
 1B.3a Crawl Normalization                                      (cerrada, ADR-036, ADR-037)
-1B.3b Screaming Frog                                           ← siguiente (no iniciada)
+1B.3b Screaming Frog                                           (aparcada: fuera del camino crítico; especificación BLOCKED)
 1B.4  Source / Capability Catalog + Collector Contracts
 1B.5  GSC
 1B.6  GA4
@@ -80,13 +111,20 @@ sobre HTTP + cuerpo como raws; T-17 (sin red en tests). Sin normalizers ni model
 `document_status` + `unavailable`, `HtmlDocument` + `Link`; `LinkEdge` solo en análisis; `Page` sustituido.
 Normalizer nativo por intercambio (sobre + cuerpo) con identidad determinista y `put_idempotent` (ADR-037).
 
-**1B.3b — Screaming Frog (no iniciada; especificación BLOCKED).** Especificación:
-`specifications/SF_INTEGRATION.md` (SPEC-SF-001; Round 3 completada, decisiones en ADR-036 enmienda A2 y ADR-038);
-evidencia: `research/SCREAMING_FROG.md`. Estructura de `Collection.import_metadata` (OD-1): especificación
-autorizada (V2; ADR-038 A1), implementación no autorizada. Bloqueantes (§30 de la especificación): registro del
-rechazo de un import (OD-9 acotado) y representación del estado "mapeo no verificado" (OD-12); verificaciones V1 (filas no-2xx) y V-n (texto vacío frente a ausente); confirmación de la tabla
-de columnas y de D-1f (OD-7). El alcance de los exports de enlaces (D-1c) no bloquea si se excluyen de la primera
+**1B.3b — Screaming Frog (no iniciada; especificación BLOCKED; APARCADA fuera del camino crítico).** Especificación:
+`specifications/SF_INTEGRATION.md` (SPEC-SF-001; Round 3 completada, decisiones en ADR-036 enmienda A2, ADR-038 y
+ADR-039); evidencia: `research/SCREAMING_FROG.md`. Estructura de `Collection.import_metadata` (OD-1): especificación
+autorizada (V2; ADR-038 A1), implementación no autorizada. Los bloqueos de arquitectura están cerrados: registro del
+rechazo de un import (OD-9 acotado) y estado "mapeo no verificado" (OD-12) decididos en ADR-039. Quedan pendientes de
+evidencia o confirmación (§30 de la especificación): V1 (filas no-2xx, B-4), V-n (texto vacío frente a ausente, B-5) y
+la confirmación de la tabla de columnas y de D-1f (OD-7, B-6). **Ninguna implementación de Screaming Frog está
+autorizada**, ningún otro trabajo del Toolkit depende de esta integración y nada nuevo puede exigir datos de Screaming
+Frog mientras siga aparcada. El alcance de los exports de enlaces (D-1c) no bloquea si se excluyen de la primera
 integración. Coverage Analysis (comparar Collections con sitemap, GSC, SF) es una capacidad futura de ANALYSIS.
+
+**ADR-039 (aceptada, no implementada; genérica para todas las fuentes):** `NormalizationOutcome` mínimo por
+(Collection, normalizer, versión) y nivel `mapping_unverified` en `Unavailability`. Su implementación, cuando se
+autorice, empieza por el normalizer del crawler nativo y no reactiva la 1B.3b.
 
 **Pendiente, fuera de la 1B.1:** `DataAvailability` (con `Observation`), `duplicate_of`,
 campos de `Collection` diferidos (`mode`, `source_version`, `import_metadata`…), `Run.consumed_collection_ids`

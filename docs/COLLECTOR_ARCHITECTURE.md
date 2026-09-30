@@ -286,7 +286,9 @@ Hay dos niveles que no se deben confundir: **la adquisición** (¿pudimos pregun
 
 `ok`, `ok_empty` (respuesta válida con 0 filas), `rate_limited`, `quota_exceeded`,
 `auth_failed`, `permission_denied`, `timeout`, `source_unavailable` (5xx, DNS),
-`malformed_response` (no parsea o no cumple el esquema esperado), `not_found` (el sujeto no
+`malformed_response` (no parsea o no cumple el esquema esperado; en fuentes `import_export`, un esquema de export
+no identificado **no** es `malformed_response`: es un rechazo de la interpretación, registrado en un
+`NormalizationOutcome` `rejected`, y la Collection no cambia — ADR-039), `not_found` (el sujeto no
 existe para la fuente: CrUX sin registro, propiedad GSC inexistente), `unsupported_request`
 (la fuente no soporta esa combinación de parámetros), `cancelled`.
 
@@ -507,7 +509,7 @@ falsos. Ningún test hace red (un test de arquitectura lo verificará bloqueando
 |---|---|---|
 | T-01 | raw preservation | los bytes guardados = los recibidos (`raw_hash`); normalizar no altera el raw |
 | T-02 | provenance | toda entidad normalizada llega a `Collection` → `RawArtifact` → `source_id` + `request_fingerprint` |
-| T-03 | schema version | la collection y lo normalizado registran `schema_version`; un raw de esquema desconocido → `malformed_response`, no excepción silenciosa |
+| T-03 | schema version | la collection y lo normalizado registran `schema_version`; un raw de esquema desconocido → `malformed_response` (en fuentes `import_export`: `NormalizationOutcome` `rejected`, ADR-039), no excepción silenciosa |
 | T-04 | deterministic normalization | mismo raw + misma versión del normalizer → mismas entidades (salvo ids, que se derivan de forma determinista del raw) |
 | T-05 | idempotency | repetir la normalización de una collection no duplica entidades |
 | T-06 | duplicate collection | mismo fingerprint + mismo `response_hash` → `duplicate_of`; distinto `response_hash` → dos observaciones temporales |

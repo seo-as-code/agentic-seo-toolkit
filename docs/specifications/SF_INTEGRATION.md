@@ -8,9 +8,10 @@ SPEC_ID: SPEC-SF-001
 ROADMAP: 1B.3b
 EVIDENCE: docs/research/SCREAMING_FROG.md
 REVIEW_ROUND: 3 (completed; PD-1…PD-10 approved)
-DECISIONS: ADR-036 amendment A2, ADR-038 (+ amendment A1: OD-1 V2 structure, option A)
+DECISIONS: ADR-036 amendment A2, ADR-038 (+ amendment A1: OD-1 V2 structure, option A), ADR-039 (OD-9, OD-12)
 OD-1: SPECIFICATION AUTHORIZED (V2) — IMPLEMENTATION NOT AUTHORIZED
-LAST_REVIEWED: 2026-09-29
+CRITICAL_PATH: PARKED — out of the Toolkit critical path; pending B-4, B-5 (evidence) and B-6 (user confirmation)
+LAST_REVIEWED: 2026-09-30
 ---
 
 # SF_INTEGRATION — Integración de Screaming Frog SEO Spider
@@ -25,8 +26,13 @@ LAST_REVIEWED: 2026-09-29
 > **Round 3 completada.** Las decisiones PD-1…PD-10 (§31) están **aprobadas** por el usuario. Las que son
 > arquitectónicas están formalizadas en **ADR-036 enmienda A2** (PD-1 prefijo, PD-2, PD-3) y **ADR-038**
 > (PD-5, PD-6); las demás son decisiones de esta especificación. Donde una decisión aprobada exige estructura de
-> modelo aún no decidida, esa parte está **BLOCKED** (OD-9, OD-12). OD-1 (estructura de `import_metadata`) quedó
-> **autorizada documentalmente** en su V2 (§34; ADR-038 A1).
+> modelo aún no decidida, esa parte estaba **BLOCKED** (OD-9, OD-12); ambas quedaron **decididas en ADR-039**
+> (2026-09-30). OD-1 (estructura de `import_metadata`) quedó **autorizada documentalmente** en su V2 (§34; ADR-038 A1).
+>
+> **Aparcada (2026-09-30):** esta integración queda **fuera del camino crítico** del Toolkit. Solo la bloquean
+> evidencia empírica de SF 19.8 (B-4, B-5) y una confirmación del usuario (B-6). Ningún otro trabajo del Toolkit
+> depende de ella, y nada nuevo puede exigir datos de Screaming Frog mientras siga aparcada. **Ninguna implementación
+> de Screaming Frog está autorizada.**
 
 Etiquetas (AGENTS.md §15): [F] documentación oficial consultada (describe la 24.x) · [O] dataset real 19.8 ·
 [D] declarado por el usuario · [I] **inferencia** · [H] hipótesis · [VR] requiere verificación · [R] recomendación /
@@ -138,9 +144,11 @@ nunca se fusionan.
 - la completitud del crawl **no** se infiere de `Collection.status`, del número de filas, de `truncation` ni del número
   de URLs importadas: pertenece a la futura **Coverage Analysis**.
 
-**BLOCKED (OD-9, acotado):** en qué fase y dónde se registra el **rechazo** de un import (esquema no identificado,
-§34.9; `import_metadata` inválido) y qué estado terminal recibe entonces la Collection. La representación de la
-cobertura del crawl ya no forma parte de OD-9: es Coverage Analysis (futura, no bloqueante).
+**DECIDED (OD-9, acotado; ADR-039):** el **rechazo** de un import (esquema no identificado, §34.9; `import_metadata`
+no conforme con el catálogo) es un rechazo de la **interpretación**: se decide en la normalización y se registra en un
+`NormalizationOutcome` con `outcome = rejected`. La Collection no cambia: si el fichero se ingirió, queda `complete`.
+Un sobre estructuralmente inválido no llega a crear la Collection. La representación de la cobertura del crawl no forma
+parte de OD-9: es Coverage Analysis (futura, no bloqueante).
 
 **Coverage Analysis (capacidad futura, no implementada):** comparar Collections con universos de referencia
 (sitemap, GSC, SF…) para estimar qué quedó fuera de un crawl. Es ANALYSIS. Que una URL falte en SF **no** significa
@@ -314,8 +322,8 @@ y no se mapean a `headings[]` ni a ningún otro concepto canónico (PD-1).
 Campos con evidencia en RAW pero **mapeo no verificado** (PD-9): `response.x_robots_tag`, `response.location`,
 `response.link_header`, `meta_robots`, `meta_refresh`, `rel_next`, `rel_prev`, `amphtml`. Es un **estado de
 verificación/mapeo, no de ausencia** (ADR-036 A2.2): no se declaran `not_available` ni `not_supported`. Su
-representación en los objetos normalizados está **BLOCKED (OD-12)**, y mientras lo esté el normalizer de SF no puede
-emitir `HttpResponseFacts` ni `HtmlDocument` (D-1e los leería como ausencia observada).
+representación en los objetos normalizados está **decidida en ADR-039**: el campo va en `unavailable` como
+`mapping_unverified`, con valor vacío, y el RAW conserva la celda (no implementado).
 
 ### 13.3 Destino de las candidatas a NORMALIZED (tras verificación)
 
@@ -423,7 +431,8 @@ Capacidades de análisis **futuras, no implementadas**:
 
 Fuera de la taxonomía de ausencia (ADR-036 A2.2): **mapeo no verificado** = la fuente dio el dato y está en el RAW,
 pero su correspondencia canónica no está demostrada. Es un estado de **verificación/mapeo**; no se representa con
-`not_available` ni con `not_supported`. Representación: **BLOCKED (OD-12)**.
+`not_available` ni con `not_supported`. Representación: **`mapping_unverified`**, tercer nivel de `Unavailability`
+(ADR-039; valor vacío obligatorio, sin motivo; no implementado).
 
 Reglas de no sustitución:
 - `feature_disabled` **no** sustituye a `configuration_unknown`: afirmaría una configuración que no se conoce.
@@ -449,8 +458,8 @@ aquí. La regla 5 de ADR-028 ("celda vacía ≠ ausencia") es coherente con esta
   Un campo NORMALIZED con celda vacía y configuración de extracción desconocida se declara
   `not_available(configuration_unknown)`; un valor presente sigue siendo evidencia positiva (en listas, cota inferior
   en orden documental, A2.3).
-- **OD-12 (BLOCKED, ADR-036 A2.2):** representación del estado "mapeo no verificado" (§13.2). No es ausencia. Hasta
-  decidirlo, el normalizer de SF no puede emitir los objetos que contienen esos campos.
+- **OD-12 (DECIDED, ADR-039):** el estado "mapeo no verificado" (§13.2) se representa con el nivel
+  `mapping_unverified` (valor vacío). No es ausencia. No implementado.
 - **V-n (BLOCKED):** si SF no distingue elemento vacío de ausente, la celda vacía de `Title 1`, `Meta Description 1`
   y `Canonical Link Element 1` no es ausencia observada ni siquiera con configuración conocida, y ningún valor
   actual de la taxonomía lo describe. No se resuelve por inferencia.
@@ -593,7 +602,7 @@ es §34.2.
 |---|---|---|---|
 | G1 | `import_metadata` | principios DECIDED (ADR-038); estructura AUTHORIZED (OD-1 V2, §34; ADR-038 A1); implementación no autorizada | no (especificación cerrada) |
 | G2 | configuración desconocida | DECIDED (ADR-036 A2.1), no implementado | no (decidido) |
-| G2b | mapeo no verificado ≠ ausencia | principio DECIDED (ADR-036 A2.2); representación BLOCKED (OD-12) | **sí** |
+| G2b | mapeo no verificado ≠ ausencia | principio DECIDED (ADR-036 A2.2); representación DECIDED (ADR-039, `mapping_unverified`); no implementado | no (decidido) |
 | G3 | cardinalidad con rendering | DECIDED para Text Only (ADR-036 A2.4); rendering futuro OD-5 | no |
 | G4 | encabezados | DECIDED (PD-1, ADR-036 A2.3): `headings[]` es el concepto NORMALIZED; las columnas de SF quedan RAW y no se mapean | no |
 | G5 | directivas y campos condicionales | APPROVED (PD-9): RAW hasta V-b/V-e/V-f/V5/V7 | no por clasificación; sí vía G2b |
@@ -606,7 +615,7 @@ es §34.2.
 | G12 | celda de texto vacía | BLOCKED (V-n) | **sí**, para la ausencia de títulos, descripciones y canonical |
 | G13 | `document_status` de filas no-2xx | BLOCKED (V1) | **sí** |
 | G14 | `alt` de enlaces con imagen | gap de `Link` | no |
-| G15 | estado de la Collection frente a completitud del crawl | DECIDED (ADR-038 A1, opción A): la completitud del crawl es Coverage Analysis futura; el registro del rechazo de un import sigue BLOCKED (OD-9 acotado) | **sí** (solo OD-9 acotado) |
+| G15 | estado de la Collection frente a completitud del crawl | DECIDED (ADR-038 A1, opción A): la completitud del crawl es Coverage Analysis futura; el registro del rechazo de un import, DECIDED (ADR-039, `NormalizationOutcome`) | no (decidido) |
 | G16 | Coverage Analysis | capacidad futura de ANALYSIS (ADR-038), no implementada | no |
 
 ## 26. Open Questions
@@ -621,10 +630,10 @@ es §34.2.
 | OD-6 | Contenedor para enlaces sin documento (D-1c) | V11–V13 | usuario + `architecture-decision` (no bloquea) |
 | OD-7 | Confirmación de la tabla completa de §12.2 y de ADR-036 D-1f (los cambios de columnas ya están aprobados en PD-1, PD-7, PD-8, PD-9) | — | usuario |
 | OD-8 | `document_status` para filas no-2xx sin columnas de documento | V1 | usuario tras V1 — **BLOCKED** |
-| OD-9 (acotado) | Fase y lugar donde se registra el rechazo de un import (esquema no identificado, `import_metadata` inválido) y estado terminal de la Collection | — | `architecture-decision` — **BLOCKED** |
+| OD-9 (acotado) | Fase y lugar donde se registra el rechazo de un import (esquema no identificado, `import_metadata` inválido) y estado terminal de la Collection | — | **CERRADA** (ADR-039: `NormalizationOutcome`, la Collection no cambia) |
 | OD-10 | Nombre de la capability | 1B.4 | catálogo (no bloquea) |
 | OD-11 | Poblar `discovery_depth` desde `Crawl Depth` en el futuro | V6, URLs de inicio, modo de crawl | `architecture-decision` (no bloquea: PD-8) |
-| OD-12 | Representación del estado "mapeo no verificado" (principio en ADR-036 A2.2) | — | `architecture-decision` — **BLOCKED** |
+| OD-12 | Representación del estado "mapeo no verificado" (principio en ADR-036 A2.2) | — | **CERRADA** (ADR-039: nivel `mapping_unverified`) |
 
 ## 27. Risks
 
@@ -678,8 +687,8 @@ Donde no se pueda verificar, la evidencia afectada se queda en RAW o explícitam
 1. ~~PD-1…PD-10 aprobados~~ — **cumplido** (Round 3).
 2. ~~`configuration_unknown` decidido~~ — **cumplido** (ADR-036 A2.1).
 3. ~~OD-1: estructura de `import_metadata`~~ — **cumplido** (V2 autorizada, §34; ADR-038 A1).
-4. OD-9 (acotado): registro del rechazo de un import y estado terminal de la Collection. **Pendiente.**
-5. OD-12: representación del estado "mapeo no verificado" decidida (principio ya en ADR-036 A2.2). **Pendiente.**
+4. ~~OD-9 (acotado): registro del rechazo de un import y estado terminal de la Collection~~ — **cumplido** (ADR-039).
+5. ~~OD-12: representación del estado "mapeo no verificado"~~ — **cumplido** (ADR-039).
 6. OD-7: tabla §12.2 y ADR-036 D-1f confirmadas por el usuario. **Pendiente.**
 7. V1 verificado y OD-8 decidido, o las filas no-2xx sin columnas de documento excluidas explícitamente. **Pendiente.**
 8. V-n verificado, o la ausencia de `Title 1`, `Meta Description 1` y `Canonical Link Element 1` aceptada
@@ -691,7 +700,8 @@ VERIFIED **no** autoriza la implementación: AUTHORIZED requiere una instrucció
 ### 29.2 Criterios de aceptación de una implementación futura
 
 1. El normalizer rechaza un import sin los campos obligatorios de §24, con un valor conocido obligatorio en `unknown`,
-   o con versión/tipo/idioma de la interfaz de SF/cabeceras no verificados.
+   o con versión/tipo/idioma de la interfaz de SF/cabeceras no verificados, registrando un `NormalizationOutcome`
+   `rejected` y sin emitir objetos de evidencia (ADR-039).
 2. Ninguna columna distinta de las 9 NORMALIZED llega a un campo normalizado (test por columna).
 3. Ningún campo recibe `observed_absence` sin configuración conocida.
 4. Exports ES y EN del mismo crawl producen los mismos objetos normalizados.
@@ -707,16 +717,17 @@ VERIFIED **no** autoriza la implementación: AUTHORIZED requiere una instrucció
 ```text
 SPEC: SPEC-SF-001 — SF_INTEGRATION
 STATUS: BLOCKED
-IMPLEMENTATION: NOT AUTHORIZED
+IMPLEMENTATION: NOT AUTHORIZED (no Screaming Frog implementation of any kind is authorized)
+CRITICAL PATH: PARKED — the Toolkit does not depend on this integration (2026-09-30)
 
 Round 3: COMPLETED — PD-1…PD-10 APPROVED
 Formalized: ADR-036 amendment A2 (PD-1 prefix rule, PD-2, PD-3), ADR-038 (PD-5, PD-6 principles);
             PD-1 mapping, PD-4, PD-7, PD-8, PD-9, PD-10 in this specification
 
-Blocking items — architecture (structure not decided; nothing is invented):
+Blocking items — architecture: NONE (all resolved)
   (B-1 OD-1 import_metadata structure: RESOLVED — specification AUTHORIZED, §34; ADR-038 A1)
-  B-2  OD-9   (narrowed) where/when an import rejection is recorded; terminal Collection status
-  B-3  OD-12  representation of "mapping not verified" (ADR-036 A2.2)
+  (B-2 OD-9 narrowed, import rejection record: RESOLVED — ADR-039, NormalizationOutcome; Collection unchanged)
+  (B-3 OD-12 "mapping not verified": RESOLVED — ADR-039, Unavailability level mapping_unverified)
 
 Blocking items — empirical verification (SF 19.8, controlled site):
   B-4  V1 / OD-8  non-2xx rows without document columns
@@ -737,10 +748,14 @@ Forbidden until AUTHORIZED:
   SF collector, SF normalizer, import_metadata implementation, rendering, HTML-first acquisition,
   new or modified canonical models, storage changes
 
-Next step (VERIFY):
+Parked (out of the critical path):
+  Reactivation requires B-4 and B-5 (controlled-site SF 19.8 exports, §28: V1 and V-n) and B-6 (OD-7), plus the
+  PD-4 3xx reading confirmation (§31). Until then no Toolkit work may depend on Screaming Frog data.
+  ADR-039 is generic (all sources); its implementation, when authorized, does not reactivate this integration.
+
+Next step when reactivated (VERIFY):
   SF 19.8 verification exports on a controlled site (V1, V-n first; §28)
-  ∥ architecture-decision with model proposals for OD-9 (narrowed) + OD-12 (one session)
-  → user confirmation of OD-7
+  → user confirmation of OD-7 and of the PD-4 3xx reading
   → re-evaluate §29.1 (BLOCKED → VERIFIED only when every item is met)
 ```
 
@@ -752,11 +767,11 @@ aprobada.
 | Id | Decisión aprobada | Formalizada en | Parte BLOCKED |
 |---|---|---|---|
 | PD-1 (corregida) | H1–H6 son evidencia SEO relevante. **`HtmlDocument.headings[]` es NORMALIZED** y representa la estructura canónica H1–H6 del documento; sobre ella el Toolkit audita existencia, cantidad, orden y jerarquía cuando una fuente aporta información suficiente. `H1-1`, `H2-1`, `H2-2`… de SF quedan en RAW (no se descartan), **no** son entidades semánticas ni estructurales independientes y **no** se mapean a `headings[]`, porque Internal → All no garantiza la secuencia completa y ordenada. Sustituye a la redacción anterior "análisis derivado sobre RAW/ANALYSIS" | ADR-036 A2.3; esta especificación §12, §13.2, §16, §33.1 | — (la auditoría de encabezados es una capacidad futura de ANALYSIS sobre `headings[]`, no implementada) |
-| PD-2 | `configuration_unknown` es un motivo de `not_available`, no una categoría nueva. Se distinguen `observed_absence`, `observed_empty`, `not_available`, `not_supported`, `feature_disabled`, `configuration_unknown`. "Tenemos el dato RAW pero su mapeo no está verificado" es un estado de verificación/mapeo, no de ausencia | ADR-036 A2.1, A2.2; §19 | representación del estado de mapeo (OD-12) |
+| PD-2 | `configuration_unknown` es un motivo de `not_available`, no una categoría nueva. Se distinguen `observed_absence`, `observed_empty`, `not_available`, `not_supported`, `feature_disabled`, `configuration_unknown`. "Tenemos el dato RAW pero su mapeo no está verificado" es un estado de verificación/mapeo, no de ausencia | ADR-036 A2.1, A2.2; §19 | — (representación del estado de mapeo decidida en ADR-039) |
 | PD-3 | 0..1 `HtmlDocument` por recurso basta para Text Only; el modelo no cambia; en el futuro `raw_html` y `rendered_dom` se distinguirán y lo renderizado se vinculará a su ejecución/contexto; no se implementa rendering | ADR-036 A2.4; §22.3 | diseño del futuro ADR de rendering (OD-5, no bloquea) |
 | PD-4 | HTTP response y representación son independientes; 404/500 con cuerpo HTML pueden dar documento; timeout, robots disallowed y fallo de transporte no dan documento; 301/302 no se convierten **automáticamente** en `HtmlDocument`; el non-2xx de SF sin columnas de documento queda pendiente de V1, sin inferencia | ADR-035 K-3, ADR-036 D-1j/I-4/I-6 (ya decididos); §13.4 | V1 / OD-8 |
 | PD-5 | Contexto de importación explícito; campo obligatorio ≠ valor conocido obligatorio; un campo obligatorio puede ser `unknown`; nada necesario se omite en silencio; `unknown` ≠ `false`; nombre de fichero y notas son informativos; lista mínima de campos de §24 | ADR-038; §24; estructura: OD-1 V2 §34, ADR-038 A1 | — (OD-1 AUTHORIZED) |
-| PD-6 | `Collection.status` describe la importación del artefacto, no la completitud del crawl; la cobertura del crawl es otra dimensión; no se infiere por número de filas; truncado desconocido = `unknown` solo en `import_metadata` (sin copia a `CoverageReport.known_gaps`, opción A); `CoverageReport` = cobertura de adquisición/ingesta; Coverage Analysis es una capacidad futura; "falta en SF" ≠ "SF debió rastrearla" | ADR-038; ADR-038 A1; §9 | registro del rechazo de un import (OD-9 acotado) |
+| PD-6 | `Collection.status` describe la importación del artefacto, no la completitud del crawl; la cobertura del crawl es otra dimensión; no se infiere por número de filas; truncado desconocido = `unknown` solo en `import_metadata` (sin copia a `CoverageReport.known_gaps`, opción A); `CoverageReport` = cobertura de adquisición/ingesta; Coverage Analysis es una capacidad futura; "falta en SF" ≠ "SF debió rastrearla" | ADR-038; ADR-038 A1; §9 | — (registro del rechazo de un import decidido en ADR-039) |
 | PD-7 | `Size` RAW; nunca `body_size`; `body_size` = `not_supported` para SF mientras no haya equivalencia demostrada | esta especificación §12, §33.3 | semántica exacta (V-a, no bloquea) |
 | PD-8 | `Crawl Depth` ANALYSIS; propiedad del grafo y la configuración; no se mapea a `discovery_depth`; no recalculable desde Internal → All | esta especificación §12, §33.4 | — |
 | PD-9 | X-Robots-Tag, Meta Refresh, Redirect URL, rel next/prev, HTTP rel next/prev y amphtml quedan RAW; un vacío no es ausencia semántica; pasan a NORMALIZED solo tras verificar semántica, condiciones de extracción y representación de la ausencia | esta especificación §12, §13.3, §33.2 | V-b, V-e, V-f, V5, V7 (no bloquean la clasificación) |
@@ -838,9 +853,9 @@ Decisión: **PD-1 (corregida; ADR-036 A2.3)**.
 
 | Campo | Cuándo existe | Cuándo está vacío | No disponible | Función no activada | Autoridad | Categoría R3 | Ausencia |
 |---|---|---|---|---|---|---|---|
-| X-Robots-Tag 1 | cabecera presente y extracción activa [F: pestaña Directives] | sin cabecera **o** no extraída: indistinguible [O] | varias cabeceras → ¿columnas adicionales? (V7) | desconocido: defaults no documentados (V-b) | el servidor | RAW | `x_robots_tag` según OD-12; tras verificar: vacío + configuración conocida = ausencia observada |
+| X-Robots-Tag 1 | cabecera presente y extracción activa [F: pestaña Directives] | sin cabecera **o** no extraída: indistinguible [O] | varias cabeceras → ¿columnas adicionales? (V7) | desconocido: defaults no documentados (V-b) | el servidor | RAW | `x_robots_tag` según OD-12 (ADR-039: `mapping_unverified`); tras verificar: vacío + configuración conocida = ausencia observada |
 | Meta Refresh 1 | `<meta http-equiv=refresh>` presente y extraído [I] | indistinguible [O] | varias etiquetas (V7) | V-b | el documento | RAW | idem (`meta_refresh`) |
-| Redirect URL | fila de redirección [I] | en no-redirecciones es estructural [I]; sin redirecciones en el dataset [O] | tipos no HTTP (HSTS, JS, meta refresh) [F] | — | el servidor (solo con `HTTP Redirect`) | RAW | `location` según OD-12 hasta V5 |
+| Redirect URL | fila de redirección [I] | en no-redirecciones es estructural [I]; sin redirecciones en el dataset [O] | tipos no HTTP (HSTS, JS, meta refresh) [F] | — | el servidor (solo con `HTTP Redirect`) | RAW | `location` según OD-12 (ADR-039: `mapping_unverified`) hasta V5 |
 | rel="next"/"prev" 1 | `<link rel=next/prev>` presente y extraído [F: pestaña Pagination] | indistinguible [O] | V7 | V-b | el documento | RAW | idem (`rel_next`, `rel_prev`) |
 | HTTP rel="next"/"prev" 1 | cabecera `Link` con esos `rel` [I, solo por nombre] | indistinguible [O] | V7 | V-b | el servidor | RAW | idem (`link_header`) |
 | amphtml Link Element | `<link rel=amphtml>` [I, solo por nombre] | indistinguible [O] | V7 | V-b | el documento | RAW | idem (`amphtml`) |
@@ -1080,8 +1095,7 @@ adquisición/ingesta; sin copia del truncado).
   V14 (causas de truncado).
 - Si Internal → All puede traer columnas de extracción personalizada.
 - Identificador de crawl en la 19.8; coherencia licencia ↔ funciones (A6).
-- Fuera de OD-1: OD-9 acotado (dónde y cuándo se registra el rechazo de un import y estado terminal de la
-  Collection), OD-12 (`mapping_unverified`), V1, V-n.
+- Fuera de OD-1: V1, V-n. (OD-9 acotado y OD-12 quedaron decididos en ADR-039.)
 - Gap no bloqueante: `Content-Language` no está modelado (futura especificación de la capa HTTP).
 
 ### 34.9 Identificación del esquema del export (AUTHORIZED)
@@ -1097,8 +1111,9 @@ verificados** del catálogo (combinación versión de SF · tipo de export · va
 5. el esquema identificado contradice la versión de SF o el tipo de export declarados en `import_metadata`.
 
 **Motivo:** sin un esquema verificado **no puede garantizarse la interpretación semántica de sus columnas**. No se
-describe como un problema de "idioma desconocido". El rechazo no produce ningún objeto normalizado. Dónde y en qué
-fase se registra, y qué estado terminal recibe la Collection, es **OD-9 (acotado), BLOCKED**.
+describe como un problema de "idioma desconocido". Lo que se rechaza es la **interpretación** (ADR-039): el rechazo
+no produce ningún objeto de evidencia; se registra en un `NormalizationOutcome` con `outcome = rejected` y códigos
+de motivo, y la Collection y su RAW no cambian (si el fichero se ingirió, la Collection queda `complete`).
 
 Esquemas verificados hoy: **SF 19.8 · Internal → All · variante EN** y **SF 19.8 · Internal → All · variante ES**.
 

@@ -10,7 +10,9 @@ Estado:
 - ADR-035: **aceptada e implementada** (Website/HTTP + native crawler, Fase 1B.2);
 - ADR-036: **aceptada con enmienda e implementada** (modelo normalizado de crawl, D-1, Fase 1B.3a). **Enmienda A2** (Screaming Frog, Round 3): aceptada, **no implementada**;
 - ADR-037: **aceptada e implementada** (escritura idempotente en storage, Fase 1B.3a);
-- ADR-038: **aceptada con enmienda A1** (estructura de `import_metadata`, OD-1 V2; opción A de cobertura); **no implementada** (contexto de importación y cobertura en fuentes `import_export`).
+- ADR-038: **aceptada con enmienda A1** (estructura de `import_metadata`, OD-1 V2; opción A de cobertura); **no implementada** (contexto de importación y cobertura en fuentes `import_export`). OD-9 (acotado) cerrado en ADR-039;
+- ADR-039: **aceptada; no implementada** (`NormalizationOutcome` general y nivel `mapping_unverified`; cierra OD-9 acotado y OD-12; enmienda el texto de ADR-036 D-1e);
+- ADR-040 a ADR-043: **PROPUESTAS** (infraestructura genérica: SPEC-PIPE-001 y SPEC-PIPE-002). Decisiones tomadas por el usuario en DECIDE (2026-09-30); **no aceptadas todavía** y **no implementadas**. Las enmiendas que proponen a ADRs aceptadas **no se aplican** al texto de esas ADRs hasta su aceptación.
 
 ---
 
@@ -371,7 +373,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - **D-1b** `Page` sustituido, como se indica arriba.
   - **D-1c** `Link` como value objects dentro de `HtmlDocument`. El contenedor para exports de enlaces sin documento (Screaming Frog All Inlinks/Outlinks) se decide cuando se verifique su formato.
   - **D-1d** frontera de normalización específica del crawl: `resolve_exchanges` (empareja sobre + cuerpo) → `HttpExchangeNormalizer.normalize_exchange` → objetos normalizados. El contrato genérico `Normalizer` no cambia hasta la 1B.4. Los bytes se leen solo con `read_raw_bytes`.
-  - **D-1e** contrato de ausencia: un campo que no aparece en `unavailable` es autoritativo (`None`/`[]` = ausencia observada). `not_supported`: la fuente nunca lo da (valor vacío obligatorio). `not_available` + motivo (`body_truncated`, `body_undecodable`, `source_truncated`, `feature_disabled`): la fuente podría darlo, pero esta adquisición no permite conocer el valor completo (los escalares deben ser `None`; las listas son cotas inferiores). Son exactamente dos valores de ADR-028 con su significado aprobado; **no** es `DataAvailability`.
+  - **D-1e** contrato de ausencia: un campo que no aparece en `unavailable` es autoritativo (`None`/`[]` = ausencia observada). `not_supported`: la fuente nunca lo da (valor vacío obligatorio). `not_available` + motivo (`body_truncated`, `body_undecodable`, `source_truncated`, `feature_disabled`): la fuente podría darlo, pero esta adquisición no permite conocer el valor completo (los escalares deben ser `None`; las listas son cotas inferiores). Son exactamente dos valores de ADR-028 con su significado aprobado; **no** es `DataAvailability`. *(Enmendado por ADR-039: tercer nivel `mapping_unverified`; un campo en `unavailable` es no autoritativo por uno de tres motivos.)*
   - **D-1f** columnas de cola larga de Screaming Frog: solo RAW en la 1B.3b (pendiente de confirmar al abrirla).
   - **D-1g** identidad determinista; entidades inmutables (solo revisión 1); persistencia idempotente → ADR-037.
   - **D-1h** las interpretaciones de la fuente (Indexability de Screaming Frog, agregados) nunca son hechos normalizados.
@@ -427,13 +429,13 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
     - la ausencia observada (campo fuera de `unavailable`) exige capacidad **y** configuración conocidas;
     - un elemento presente y vacío (`observed_empty`) es un **valor** (`""`), no un estado de disponibilidad.
     - El enum `UnavailableReason` del código **todavía no** tiene este valor: se añadirá solo cuando se autorice la implementación.
-  - **A2.2 — Estado de mapeo ≠ ausencia:** "la fuente dio el dato y está en el RAW, pero su mapeo canónico no está verificado" es un estado de **verificación/mapeo**, no de ausencia, y no se representa con `not_available` ni `not_supported`. **Representación: BLOCKED (OD-12).** Conflicto registrado con D-1e: hoy un campo fuera de `unavailable` es autoritativo (ausencia observada) y todo lo que va en `unavailable` es ausencia; ninguna de las dos opciones describe este estado. Hasta decidirlo, **ningún normalizer** puede emitir objetos con campos en ese estado.
+  - **A2.2 — Estado de mapeo ≠ ausencia:** "la fuente dio el dato y está en el RAW, pero su mapeo canónico no está verificado" es un estado de **verificación/mapeo**, no de ausencia, y no se representa con `not_available` ni `not_supported`. **Representación: BLOCKED (OD-12).** Conflicto registrado con D-1e: hoy un campo fuera de `unavailable` es autoritativo (ausencia observada) y todo lo que va en `unavailable` es ausencia; ninguna de las dos opciones describe este estado. Hasta decidirlo, **ningún normalizer** puede emitir objetos con campos en ese estado. → **Representación decidida en ADR-039** (nivel `mapping_unverified`; implementación no autorizada).
   - **A2.3 — Encabezados y listas truncadas por la fuente (aclara D-1e e I-14):**
     - **`HtmlDocument.headings[]` es NORMALIZED** y es la representación **canónica** de la estructura H1–H6 del documento: todos los encabezados, en orden documental, con su nivel y su texto (los vacíos incluidos). Es la base sobre la que el Toolkit audita la **existencia, cantidad, orden y jerarquía** de H1–H6 cuando una fuente aporta información suficiente (hoy, el crawler nativo, ADR-036).
     - Una lista `not_available(source_truncated)` es una cota inferior **en orden documental**, es decir, un **prefijo** de la lista completa. Si la fuente no garantiza esa secuencia, el campo **no se mapea**.
     - Consecuencia para Screaming Frog Internal → All: `H1-1`, `H2-1`, `H2-2`… **permanecen RAW**. Son proyecciones parciales del export (primeras apariciones por nivel), **no** entidades semánticas ni estructurales independientes: no existe un concepto canónico "H1-1" ni "primer H1" separado de `headings[]`. El export no garantiza la secuencia completa y ordenada, así que **no** se mapea a `headings[]`; para esa fuente, `headings` es `not_supported`.
   - **A2.4 — Cardinalidad de `HtmlDocument`:** se **confirma** 0..1 por recurso (`document_id_for(resource_id)`) para integraciones de una sola representación (p. ej. Text Only). Antes de integrar rendering, un ADR nuevo deberá distinguir `raw_html` de `rendered_dom` y vincular cada representación renderizada a su ejecución/contexto de rendering. **Sin cambio de modelo ahora.**
-  - **Alternativas descartadas:** usar `feature_disabled` o `not_supported` para configuración desconocida (afirmarían algo falso); crear un nivel nuevo de `Unavailability` (duplica la estructura: es un motivo, no un nivel); mapear columnas por nivel a `headings` con `source_truncated` (inventaría un orden); cambiar ya la cardinalidad (sin necesidad hasta el rendering).
+  - **Alternativas descartadas:** usar `feature_disabled` o `not_supported` para configuración desconocida (afirmarían algo falso); crear un nivel nuevo de `Unavailability` para `configuration_unknown` (duplica la estructura: es un motivo, no un nivel; no aplica a `mapping_unverified`, ver ADR-039); mapear columnas por nivel a `headings` con `source_truncated` (inventaría un orden); cambiar ya la cardinalidad (sin necesidad hasta el rendering).
   - **Consecuencias:** la especificación de SF queda sin bloqueo de ausencia por configuración; queda bloqueada por A2.2 (OD-12) para los campos con mapeo no verificado.
 
 ### ADR-037 — Escritura idempotente en storage (`put_idempotent`) (Fase 1B.3a)
@@ -460,7 +462,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - un `RawArtifact` idéntico reescrito tras cerrar su collection: no-op, porque la comparación va antes que las comprobaciones de ciclo de vida.
 
 ### ADR-038 — Contexto de importación y cobertura del crawl en fuentes `import_export` (revisión de Screaming Frog, Round 3)
-- **Estado:** principios **aceptados** (PD-5, PD-6); **estructura aceptada en la enmienda A1** (OD-1 V2, autorización documental del usuario); implementación **NO autorizada**. Sigue abierto OD-9 acotado (registro del rechazo de un import).
+- **Estado:** principios **aceptados** (PD-5, PD-6); **estructura aceptada en la enmienda A1** (OD-1 V2, autorización documental del usuario); implementación **NO autorizada**. OD-9 acotado (registro del rechazo de un import): **cerrado en ADR-039**.
 - **Contexto:** un export de una herramienta externa (Screaming Frog 19.8) no se describe a sí mismo: no contiene versión, tipo de export, idioma de la interfaz de SF (que no es el idioma del sitio ni del documento), zona horaria, modo de crawl, modo de rendering, límites ni configuración (`SOURCE_INVENTORY.md` SF-11; `specifications/SF_INTEGRATION.md` §11). ADR-025 previó `import_metadata` en `Collection` y ADR-034 lo difirió. Además, en un import, el estado de la `Collection` y la completitud del crawl que produjo el fichero son cosas distintas.
 - **Problema:** sin contexto explícito el dataset se interpreta mal (vacíos, fechas, representación, cobertura); y sin separar "importación completa" de "crawl completo" se emitirían conclusiones de ausencia falsas.
 - **Decisión — contexto de importación (PD-5):**
@@ -477,7 +479,7 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   3. si no se puede saber si el crawl estaba truncado, se conserva como `unknown` **solo** en el contexto de importación; nunca como `truncated = false`. *(Enmienda A1: se retira la copia a `CoverageReport.known_gaps` que decía la redacción original.)*
   4. ADR-035 K-4 no cambia: el `CoverageReport` de una collection describe **exclusivamente su** adquisición/ingesta y no representa la completitud del crawl de la herramienta;
   5. **Coverage Analysis** (comparar Collections con universos de referencia como sitemap, GSC o SF) es una capacidad **futura de ANALYSIS, no implementada**. Que una URL falte en SF **no** significa que SF debiera haberla rastreado.
-- **BLOCKED en la redacción original → resuelto por la enmienda A1:** forma de `import_metadata`, participación en `request_fingerprint`, cita desde la provenance y cobertura del crawl. **Sigue BLOCKED (OD-9 acotado):** en qué fase y dónde se registra el rechazo de un import (esquema no identificado, contexto inválido) y qué estado terminal recibe la Collection.
+- **BLOCKED en la redacción original → resuelto por la enmienda A1:** forma de `import_metadata`, participación en `request_fingerprint`, cita desde la provenance y cobertura del crawl. **Sigue BLOCKED (OD-9 acotado):** en qué fase y dónde se registra el rechazo de un import (esquema no identificado, contexto inválido) y qué estado terminal recibe la Collection. → **Resuelto en ADR-039** (el rechazo es de la interpretación, se registra en `NormalizationOutcome` y la Collection no cambia).
 - **Alternativas descartadas:** deducir el contexto del fichero o de su nombre (el export no lo contiene; SF-11); omitir los valores desconocidos (pierde la distinción omitido/desconocido); booleanos con `false` por defecto (convierte "desconocido" en "desactivado"); `Collection.status` = completitud del crawl (no se puede conocer desde el fichero y mezcla dos adquisiciones); fijar `truncated = false` cuando se desconoce; inferir el truncado comparando el número de filas con el límite de URLs.
 - **Consecuencias:** ningún import de Screaming Frog puede implementarse sin autorización; los futuros imports (otras herramientas `import_export`) siguen los mismos principios. El normalizer CSV de GSC de la Fase 0 (vertical slice) no cambia.
 - **Compatibilidad:** sin cambios de código; `Collection.import_metadata` sigue sin existir en el modelo.
@@ -487,12 +489,273 @@ ADR-031 = P07, ADR-032 = P08. Detalle de diseño en `COLLECTOR_ARCHITECTURE.md`,
   - **Capas:** `configuration_unknown` es una consecuencia en los datos (ADR-036 A2.1) de una entrada de configuración en `unknown`; `mapping_unverified` pertenece al mapeo (OD-12). Ninguno es estado de una entrada.
   - **Declarado frente a derivado:** nada derivable de forma determinista del RAW se declara (encoding, delimitador, cabeceras y su huella, número de filas, marcas temporales e intervalo observado, hashes, nombre y tipo del fichero, esquema de export y su `ui_language`). Se registra en `TransformationStep.parameters` o en `RawArtifact`.
   - **`ui_language`:** idioma de la interfaz/export de SF; contexto del proceso de importación; se deriva al identificar el esquema del export; no es entrada declarada; **no** es el idioma de la web, del documento ni del contenido y **no** alimenta `HtmlDocument.html_lang` (que sigue siendo exclusivamente `<html lang>`, ADR-036, sin cambios).
-  - **Identificación del esquema:** el import se rechaza si las cabeceras no corresponden a un esquema verificado, corresponden a varios con semántica distinta, faltan columnas exigidas, hay columnas no reconocidas o el esquema contradice la versión o el tipo de export declarados. El motivo es que no puede garantizarse la interpretación semántica de las columnas.
+  - **Identificación del esquema:** el import se rechaza si las cabeceras no corresponden a un esquema verificado, corresponden a varios con semántica distinta, faltan columnas exigidas, hay columnas no reconocidas o el esquema contradice la versión o el tipo de export declarados. El motivo es que no puede garantizarse la interpretación semántica de las columnas. *(Aclarado por ADR-039: se rechaza la interpretación; la Collection y su RAW no cambian.)*
   - **Sin inferencia:** `licence` no infiere `url_limit` ni `rendering_mode`; el número de filas no demuestra truncado; `unknown` ≠ `false`; la ausencia de una columna no implica `feature_disabled`.
   - **Opción A (cobertura):** `CoverageReport` representa exclusivamente la cobertura de adquisición/ingesta; `truncation` permanece en `import_metadata` y no se copia a `CoverageReport.known_gaps`; `known_gaps` no expresa incertidumbre sobre la completitud del crawl; la completitud del crawl pertenece a la futura Coverage Analysis y no se infiere de `Collection.status`, del número de filas, de `truncation` ni del número de URLs importadas.
   - **Inmutabilidad y provenance:** `import_metadata` se fija al crear la Collection y no cambia entre revisiones (una corrección = nueva Collection con los mismos bytes); el paso de normalización registra una huella determinista del sobre y la versión del catálogo.
   - **Alternativas descartadas:** modelo Pydantic por fuente; estados `configuration_unknown` o `mapping_unverified` en la metadata; declarar lo derivable; metadata revisable; metadata dentro de `request`; `CoverageReport` como representación de la completitud del crawl (opción B, contradice ADR-035 K-4).
-  - **Sigue abierto:** OD-9 acotado (arriba); A2 (cuándo un fichero de configuración ingerido puede fundamentar `artifact_verified`, V-c); claves del catálogo pendientes de V-b y V-k.
+  - **Sigue abierto:** ~~OD-9 acotado~~ (cerrado en ADR-039); A2 (cuándo un fichero de configuración ingerido puede fundamentar `artifact_verified`, V-c); claves del catálogo pendientes de V-b y V-k.
+
+### ADR-039 — Resultado de normalización y estado de mapeo no verificado (cierra OD-9 acotado y OD-12)
+- **Estado:** aceptada (decisión del usuario sobre las preguntas P1 y P2 de la revisión de arquitectura de OD-9/OD-12). **Implementación NO autorizada**: no cambia código, modelos, schemas ni tests.
+- **Contexto:** SPEC-SF-001 estaba bloqueada por B-2 (OD-9 acotado: dónde y cuándo se registra el rechazo de un import y qué estado terminal recibe la Collection) y B-3 (OD-12: cómo se representa "mapeo no verificado", ADR-036 A2.2). Ninguno de los dos problemas es exclusivo de Screaming Frog:
+  - el normalizer nativo (`normalize_collection`, ADR-036 D-1d) solo lanza `ExchangeIntegrityError` ante un fallo de integridad, no deja registro y puede dejar escritos objetos de una normalización a medias;
+  - hoy una Collection sin normalizar y una normalizada con cero objetos son indistinguibles (riesgo de vacío falso, ADR-036 I-7);
+  - los ids normalizados incluyen la versión del normalizer (ADR-037), pero nada registra qué normalizaciones terminaron, y el Run (OI-003: `Run.consumed_collection_ids`, pendiente) necesitará algo que fijar;
+  - cualquier import con columnas de semántica no verificada tiene el problema de OD-12.
+- **Problema:** registrar el resultado de interpretar el RAW de una Collection (incluido el rechazo de un import) sin tocar la Collection, y representar un campo cuyo dato existe en el RAW pero cuyo mapeo canónico no está verificado sin afirmar ausencia.
+- **Restricciones:** ADR-034 (estados terminales definitivos; append-only); ADR-035 K-3 (`AcquisitionOutcome` describe transporte/ingesta, no contenido); ADR-036 D-1d, D-1e, I-1, I-3, I-7, I-12, A2.2; ADR-037 (`put_idempotent`); ADR-038 PD-6 y A1 (`Collection.status` = ingesta del artefacto; `import_metadata` inmutable); contrato `pipeline-layers` de import-linter (un collector no conoce el catálogo de esquemas ni el mapeo).
+- **Opciones consideradas:**
+  - OD-9: A, rechazo como fallo de adquisición (Collection `failed`/`not_attempted`); B, solo excepción; C, registro de rechazo limitado a imports (`ImportRejection`); D, revisión posterior al estado terminal; **E, registro general y mínimo del resultado de normalización**.
+  - OD-12: **1, tercer nivel de `Unavailability`**; 2, campo paralelo `unverified`; 3, solo en `TransformationStep.parameters`; 4, aplazar hasta verificar; 5, motivo nuevo de `not_available`.
+- **Decisión — OD-9 (E): `NormalizationOutcome`** (nombre de trabajo; puede ajustarse en la especificación de implementación), para todas las fuentes:
+  1. un registro inmutable (solo revisión 1) por combinación (`collection_id`, `normalizer_id`, `normalizer_version`), con id determinista, escrito con `put_idempotent`;
+  2. `outcome` ∈ {`normalized`, `rejected`}. `normalized` lleva el recuento de objetos emitidos por tipo (cero es válido). `rejected` lleva códigos de motivo de un conjunto cerrado;
+  3. provenance de adquisición (`run_id = None`, `collection_ids`, los `raw_artifact_ids` que cubrió) y un `TransformationStep` determinista (I-12). En imports registra la huella del sobre de `import_metadata`, la versión del catálogo y la huella de cabeceras;
+  4. se escribe **después** de todos los objetos de esa normalización. Objetos sin registro = normalización incompleta, no consumible;
+  5. un rechazo no produce objetos de evidencia (`CrawlResource`, `HtmlDocument`…): produce solo su registro;
+  6. los detalles contienen solo nombres de cabecera, huellas y códigos, nunca valores de datos (`docs/DATA_GOVERNANCE.md`);
+  7. **fuera de alcance:** estados "en curso" o "fallido", reintentos y planificación. Una excepción sigue siendo una excepción, y la ausencia de registro significa "sin normalización completada". Qué normalización consume un Run se decide al diseñar el consumo (OI-003), no aquí.
+  - **Rechazo en imports:** la validez **estructural** de `import_metadata` es validación del modelo al crear la Collection (un sobre inválido no crea Collection). La conformidad con el catálogo de la fuente y la identificación del esquema (SPEC-SF-001 §34.9) se deciden en la normalización y producen `rejected`. Códigos: las cinco causas de §34.9 más las de conformidad del contexto (campo obligatorio ausente, valor conocido obligatorio en `unknown`). La lista final se fija en la especificación de cada fuente y versión de catálogo.
+  - **Collection:** no cambia. Su estado sigue describiendo solo la adquisición/ingesta del artefacto (ADR-038 PD-6): un fichero ingerido cuya interpretación se rechaza deja la Collection `complete`. Los fallos de ingesta (fichero ilegible o vacío) siguen siendo resultados de adquisición.
+- **Decisión — OD-12 (1): tercer nivel `mapping_unverified` en `Unavailability`** (usado por `FieldUnavailability`):
+  1. significado: la fuente dio el dato, está en el RAW y su mapeo canónico no está verificado. **No es ausencia**;
+  2. el valor del campo normalizado es obligatoriamente vacío (`None` o `[]`) y el nivel no lleva `reason`. El RAW conserva la celda;
+  3. el estado de mapeo vive en la capa de mapeo: una tabla versionada (esquema de export, columna) → `mapped` | `unverified`. Solo un cambio de especificación o de ADR pasa una columna a `mapped`, con versión nueva del normalizer;
+  4. los normalizers que no mapean columnas externas (el crawler nativo) no usan este nivel.
+- **Enmiendas a textos existentes:**
+  - **ADR-036 D-1e:** un campo que aparece en `unavailable` es **no autoritativo** por uno de tres motivos: `not_supported`, `not_available` + motivo, o `mapping_unverified`. Un campo que no aparece sigue siendo autoritativo (sin cambios). `Unavailability` deja de ser "exactamente dos valores de ADR-028": es la taxonomía de no autoridad de un campo normalizado; no es `DataAvailability`, que sigue diferida (la docstring del enum se ajustará al implementar).
+  - **ADR-036 A2, alternativa descartada "crear un nivel nuevo de `Unavailability`":** se refería a `configuration_unknown`, que es un caso de `not_available` (la fuente podría dar el campo) y por eso es un motivo. `mapping_unverified` no es `not_available` (A2.2); dentro de `unavailable` solo cabe como nivel. No hay contradicción.
+  - **ADR-038 A1 y SPEC-SF-001 §34.9:** "el import se rechaza" significa que **se rechaza su interpretación** (`NormalizationOutcome` = `rejected`); la Collection y su RAW no cambian. "No produce ningún objeto normalizado" significa que no produce objetos de evidencia.
+- **Invariantes:**
+  - **I-A** `Collection.status` nunca codifica interpretabilidad ni estado de mapeo.
+  - **I-B** un rechazo no produce objetos de evidencia; solo su registro.
+  - **I-C** el resultado es función determinista de (bytes RAW, `import_metadata`, normalizer y versión, versión del catálogo).
+  - **I-D** un campo `mapping_unverified` está siempre vacío y nunca se lee como ausencia observada.
+  - **I-E** `import_metadata` no cambia; una corrección es una Collection nueva con los mismos bytes (ADR-038 A1).
+  - **I-F** los detalles de un rechazo no contienen valores de datos de cliente.
+  - **I-G** un campo fuera de `unavailable` sigue siendo autoritativo (D-1e).
+  - **I-H** los objetos sin `NormalizationOutcome` no se consumen como normalización completada.
+- **Alternativas descartadas:**
+  - OD-9 A: hace depender un estado terminal inmutable de conocimiento de mapeo mutable, exige al collector el catálogo (contra `pipeline-layers`) y contradice K-3;
+  - OD-9 B: no distingue rechazado, vacío y no normalizado (I-7);
+  - OD-9 C: resuelve solo los imports y deja sin resolver la deuda del normalizer nativo y el consumo desde el Run, con el mismo coste de modelo;
+  - OD-9 D: contradice ADR-034;
+  - OD-12 2: dos comprobaciones de autoridad, con riesgo de ausencia falsa;
+  - OD-12 3: el objeto se leería como ausencia (I-7);
+  - OD-12 4: mantiene el bloqueo indefinidamente;
+  - OD-12 5: A2.2 lo descarta (el dato existe en el RAW).
+- **Consecuencias (al implementar, no autorizado):** un modelo nuevo; un valor de enum y su validación en `FieldUnavailability`; cambios de schema; los drivers de normalización escriben el registro (el primero, el del crawler nativo); los consumidores (Runs, `ReportAssembler`) comprueban el registro. El contrato genérico `Normalizer` no cambia (ADR-036 D-1d; su generalización es de la 1B.4). **Alineación documental pendiente:** la definición de `malformed_response` en `COLLECTOR_ARCHITECTURE.md` §6.2 ("no cumple el esquema esperado") no se aplica al mapeo del contenido de un import (K-3).
+- **Pruebas (al implementar):** un test de contrato por causa de rechazo (solo cabeceras sintéticas); idempotencia del registro; un import rechazado deja cero objetos de evidencia, un registro y la Collection `complete`; provenance y huellas del paso; cada columna mapeada tiene exactamente un estado de mapeo; un campo `mapping_unverified` rechaza cualquier valor; un Run sobre una Collection rechazada informa una limitación y no emite hallazgos de ausencia; regresión: `not_supported`, `not_available` y la salida del normalizer nativo no cambian.
+- **Cierra:** OD-9 (acotado) y OD-12; en SPEC-SF-001, B-2 y B-3.
+
+---
+
+## Decisiones propuestas: infraestructura genérica compartida (SPEC-PIPE-001 y SPEC-PIPE-002)
+
+Redactadas tras DECIDE (2026-09-30). **Estado de las cuatro: PROPUESTA.** Recogen decisiones ya tomadas por el usuario
+(OD-P1…OD-P7, OD-A1…OD-A6, N1…N5, N7), pero no están aceptadas: no cambian código, modelos, schemas, tests ni el texto de
+las ADRs que enmiendan. Detalle: `specifications/PIPELINE_ACQUISITION_NORMALIZATION.md` (SPEC-PIPE-001) y
+`specifications/ANALYSIS_ENTRY.md` (SPEC-PIPE-002). Se aceptan juntas porque se referencian entre sí.
+
+### ADR-040 — Catálogos de fuentes y capabilities, `Collection.mode` y contrato de collector (1B.4)
+- **Estado:** PROPUESTA. Implementación NO autorizada.
+- **Problema:** no existen los catálogos de ADR-027; `Collection` no registra el modo de adquisición; el papel de
+  `SourceType`, la selección de normalizer y la versión de los catálogos están sin decidir; los campos diferidos
+  `source_version` y `data_period` no tienen regla.
+- **Contexto:** ADR-027 (catálogos YAML; el papel de `SourceType` "se concreta al implementar el catálogo"); ADR-034 C-C
+  e `IMMUTABLE_FIELDS` (identidad de la adquisición; huella = `source_id + capability_id + request`); ADR-035 K-1 ("la
+  1B.4 generalizará este contrato sin romperlo") y K-5; ADR-038 A1 ("lo derivable no se declara"; `export_type` en el
+  `request`). [O] No hay Collections guardadas en ningún store: cambiar la huella no exige migración.
+- **Decisiones:**
+  - **D-A1 — `SourceType` (OD-P1):** el enum se congela (no se amplía ni decide nada nuevo); el catálogo es la
+    autoridad. Retirada posterior, fuera de este ADR. *Alternativas:* clave corta alineada con el catálogo (duplica la
+    fuente de verdad y exige un valor por proveedor, lo que ADR-027 descarta); retirada inmediata (trabajo sin beneficio
+    en la 1B.4).
+  - **D-A2 — Catálogos (C1, C2):** `catalog/sources.yaml` y `catalog/capabilities.yaml`, estáticos, con tipos y cargador
+    en `catalog` (patrón de `finding_codes.yaml`). `CapabilityDescriptor.absence_semantics` es obligatorio.
+    *Alternativa:* entidades persistidas (descartada en ADR-027).
+  - **D-A3 — Versión de catálogo (N5):** cada fichero de catálogo declara `version` explícita; un Run la fija (ADR-042).
+    *Alternativa:* usar `code_version` (ambiguo con cambios sin commit).
+  - **D-A4 — Selección de normalizer (N4):** `CapabilityDescriptor` declara, por modo, el `normalizer_id`; la versión es
+    la del código y el Run la fija a través del `NormalizationOutcome`. *Alternativa:* selección implícita en el driver o
+    en el resolvedor (no reproducible si conviven versiones).
+  - **D-A5 — `Collection.mode` inmutable (OD-P2a):** obligatorio (`pull_api` | `import_export` | `crawl` |
+    `manual_entry`) y en `IMMUTABLE_FIELDS`. *Alternativa:* revisable (una Collection podría reinterpretarse con otro
+    normalizer; rompe la trazabilidad).
+  - **D-A6 — `mode` en la huella (OD-P2b):** `request_fingerprint` = sha256 del JSON canónico de
+    `source_id + capability_id + mode + request`. *Alternativa:* fuera de la huella, confiando en que cada `request` ya
+    distinga los modos (garantía implícita que depende del diseño de cada fuente).
+  - **D-A7 — `source_version` (OD-P6a):** no hay campo genérico. Ubicación por modo: `import_export` → entrada de
+    `import_metadata`; `pull_api` → `request`; `crawl` → `producer_version` del paso de provenance de cada raw.
+    *Alternativa:* campo genérico en `Collection` (redundante en los tres modos).
+  - **D-A8 — `data_period` (OD-P6b):** no hay campo; el periodo se deriva y viaja en los objetos y la provenance. Si una
+    fuente no permitiera derivarlo, añadirlo es aditivo. *Alternativa:* campo declarado (dos fuentes de verdad).
+  - **D-A9 — Contrato de collector (C5):** generalización aditiva de ADR-035 K-1: cada collector declara `source_id`,
+    capabilities y `mode`, que deben existir en los catálogos; tarea genérica de importación de ficheros que ingiere sin
+    interpretar.
+- **Consecuencias:** modelos `Collection` (`mode`, `import_metadata`) y su schema; `compute_request_fingerprint` y
+  `IMMUTABLE_FIELDS`; tests que construyen `Collection` y el crawler nativo (`mode = crawl`); catálogos YAML, tipos y
+  cargador; `NativeCrawler` declara sus capabilities por catálogo.
+- **Invariantes:** P-8 (añadir una fuente = entradas de catálogo; `SourceType` no se amplía); P-15 (`mode` inmutable y
+  en la huella); ningún normalizer se elige de forma implícita; ningún dato de cliente en catálogos (P-9).
+- **Modifica o enmienda (al aceptarse):** implementa ADR-027 y concreta su consecuencia sobre `SourceType`; **enmienda
+  ADR-034 C-C** (fórmula de la huella) y la lista de identidad inmutable; generaliza ADR-035 K-1 de forma aditiva
+  (`protocols.Collector` conserva `source_type`); aplica ADR-038 A1 a `source_version` y `data_period`; cierra los
+  diferidos `mode`, `source_version` y `data_period` de ADR-034 C-D.
+
+### ADR-041 — Contrato de normalización por Collection (implementa ADR-039)
+- **Estado:** PROPUESTA. Implementación NO autorizada.
+- **Problema:** la normalización es por raw (`protocols.Normalizer`) o por una frontera propia del crawl sin registro;
+  un defecto de una sola unidad aborta toda la Collection ([O] el crawler escribe el cuerpo antes que el sobre, así que
+  un crawl interrumpido no se puede normalizar); falta concretar el contenido del `NormalizationOutcome` de ADR-039 y
+  cuándo se puede normalizar.
+- **Contexto:** ADR-039 (registro `normalized` | `rejected`, escrito el último; fuera de alcance los estados en curso
+  o fallidos); ADR-036 D-1d (frontera específica hasta la 1B.4), I-5, I-12, I-13, D-1j; ADR-037 (`put_idempotent`);
+  ADR-034 (estados terminales definitivos; raws solo en `acquiring`); ADR-035 K-3 (un estado HTTP es un dato); ADR-038
+  A1 (rechazo por esquema no identificado); ADR-032 (JSONL, columnar diferido).
+- **Decisiones:**
+  - **D-B1 — Definición:** normalizar una Collection es una función determinista y total de (normalizer y versión,
+    versión del catálogo, raws sellados de una Collection terminal, `import_metadata`) a (objetos, un registro). La
+    unidad de interpretación la declara cada normalizer.
+  - **D-B2 — Clases de fallo (N1):** *marco* (no se sabe qué son las unidades) → `rejected`; *unidad* (una unidad
+    defectuosa) → descarte contado y se sigue; *sistema* (integridad de storage, E/S, bug) → excepción sin registro. Un
+    defecto de lo que envió la fuente es un **dato**, nunca un descarte. *Alternativas:* todo o nada (hoy: un crawl
+    interrumpido queda inutilizable); tercer estado `partial` (un segundo significado de "partial" junto a
+    `CollectionStatus`, contra ADR-039 I-A, y tres casos para todo consumidor).
+  - **D-B3 — Descartes:** `outcome` sigue siendo `normalized` | `rejected`. `normalized` lleva
+    `discarded_units: dict[DiscardReason, int]`, con `DiscardReason` cerrado (`unit_incomplete`, `unit_malformed`,
+    `unit_invalid`, `unit_unsupported`). Sin umbral en el normalizer; si se descartan todas las unidades, sigue siendo
+    `normalized` con cero objetos. La lista de unidades descartadas (raws, localizador, motivo; sin valores) va en un
+    índice interno del storage. *Alternativas:* lista completa en el modelo (sin cota); solo excepción (ADR-039 la
+    descarta para los rechazos por la misma razón).
+  - **D-B4 — Contenido del registro (OD-P4):** además de lo fijado en ADR-039: `objects_digest` (sha256 de los ids
+    ordenados de los objetos), `inputs_digest` (sha256 de los `raw_hash` ordenados de todos los raws cubiertos) y
+    `discarded_units`. Sin lista de ids de objetos. *Alternativas:* solo recuentos (no detecta un objeto perdido o
+    sustituido); lista completa de ids (no escala en un crawl).
+  - **D-B5 — Precondición (OD-P3):** se normaliza cualquier estado terminal salvo `not_attempted`, también con cero
+    raws; nunca `requested` ni `acquiring`. *Alternativas:* solo `complete` y `partial` (mezcla calidad con
+    interpretabilidad y borra evidencia de una Collection `failed` con raws); incluir `acquiring` (el conjunto de raws no
+    está sellado y el registro dejaría de ser determinista).
+  - **D-B6 — Contrato (OD-P5):** `protocols.CollectionNormalizer` puro (`id`, `version`, `accepts`,
+    `normalize(collection, raws) -> NormalizationResult`) y `NormalizationDriver` genérico en `normalizers`, el único que
+    escribe: objetos → índices → registro, todo con `put_idempotent`. Se **retira** `protocols.Normalizer`.
+    *Alternativa:* conservar el protocolo por raw como contrato público (permite normalizar sin registro, contra ADR-039
+    I-H).
+  - **D-B7 — Storage (OD-P7):** consultas de registros por id y por Collection; índices internos de objetos y de
+    descartes por registro, verificados con los digests. Detalle de `FilesystemRepository`; sin cambio de modelos.
+    *Alternativa:* recorrer todo el JSONL por provenance (aceptable a esta escala, pero sin verificación de integridad).
+  - **D-B8 — Crawler nativo:** tabla de SPEC-PIPE-001 C10. La regla de emparejamiento de ADR-036 I-13 no cambia; su
+    consecuencia pasa de "error de integridad" a descarte de la unidad. Un raw de otra fuente en la Collection es un
+    fallo del sistema.
+- **Consecuencias:** modelo `NormalizationOutcome` y enum `DiscardReason`; `protocols` cambia (se retira `Normalizer`,
+  entra `CollectionNormalizer`); driver genérico; `HttpExchangeNormalizer` y `GscCsvNormalizer` migran (en el CSV de la
+  Fase 0: columnas ausentes → `rejected`, fila inválida → `unit_invalid`); los cuatro tests que hoy esperan
+  `ExchangeIntegrityError` pasan a comprobar el descarte (cobertura igual o mayor); índices internos del storage; el
+  vertical slice de la Fase 0 pasa por el driver.
+- **Invariantes:** P-4, P-5, P-6, P-11 (`rejected` solo por el marco), P-12 (defecto de la fuente = dato), P-13 (fallo
+  del sistema sin registro), P-14 (solo Collections terminales salvo `not_attempted`), P-16 (con descartes no se concluye
+  ausencia de sujeto). Se mantienen ADR-039 I-A…I-H.
+- **Modifica o enmienda (al aceptarse):** implementa ADR-039 y ADR-038 A1 (reparto estructural/catálogo); **amplía
+  ADR-039** (digests y `discarded_units`; el conjunto `normalized` | `rejected` no cambia); **sustituye ADR-036 D-1d**
+  (previsto en la propia D-1d); **enmienda ADR-036 I-13** (consecuencia: descarte de la unidad, no error de la
+  Collection), aceptado por el usuario en DECIDE.
+
+### ADR-042 — Entradas del Run y ejecutor determinista (cierra OI-003)
+- **Estado:** PROPUESTA. Implementación NO autorizada.
+- **Problema:** el Run no registra qué consume ni guarda los parámetros que usa; no existe un ejecutor del Run (el slice
+  de la Fase 0 lo orquesta un test); el ensamblador no comprueba el estado del Run.
+- **Contexto:** ADR-025 (el Run consume 1..N Collections; "`Run` gana `consumed_collection_ids`"); ADR-026 (provenance de
+  análisis); ADR-019 (revisiones); ADR-020 (validaciones que requieren resolución en el ensamblador); ADR-039 punto 7
+  (qué normalización consume un Run se decide al diseñar el consumo); ADR-010 y `.importlinter` (`pipeline-layers`,
+  `nobody-imports-agents`); `workflows/README.md` ("deterministas antes que agentic"); [O] `Diagnosis` no admite
+  `confidence_method = deterministic`; [O] `WorkflowState` es mutable y vive en `runs/<run_id>/state.json` (ADR-022).
+- **Decisiones:**
+  - **D-C1 — `RunPlan` (OD-A1):** value object inmutable con `project_id`, periodos, entradas fijadas
+    (`NormalizationOutcome` + `objects_digest`), analyzers y reglas con versión, **parámetros completos** de cada regla y
+    versiones de los catálogos. El Run se crea con su plan, que no cambia entre revisiones. `consumed_collection_ids` es
+    derivado. *Alternativas:* fijar Collections (no identifica la normalización ni su versión); fijar solo outcomes (no
+    reproducible: faltan catálogos, analyzers y parámetros); solo `config_snapshot_hash` (no permite recuperar los
+    umbrales).
+  - **D-C2 — Resolución (OD-A6a):** el resolvedor verifica existencia y `objects_digest`; una entrada `rejected` es una
+    limitación. `AnalysisInput` (transitorio) vive en `protocols`. *Alternativa:* el tipo en el paquete que lo construye
+    (los analyzers dependerían de su constructor).
+  - **D-C3 — Capa `runs` (OD-A6b, N3):** paquete `agentic_seo.runs` en `pipeline-layers` entre `rules` e
+    `interpreters` (`reports > interpreters > runs > rules > analyzers > normalizers > collectors`), incluido en los
+    contratos sin LLM y sin SDK de Google, y como origen en `nobody-imports-agents`. *Alternativas:* dentro de `analyzers`
+    (no puede llamar a las reglas); en `workflows` (sin garantías de capa ni de "sin LLM", y mezcla el núcleo de
+    reproducibilidad con la orquestación de procesos); por encima de `reports` (podría importar `interpreters`: la
+    garantía dependería de la disciplina).
+  - **D-C4 — Ejecutor:** `execute(plan, repo, analyzers, rules, clock) -> RunResult`. Verifica implementaciones contra el
+    plan antes de crear el Run; resuelve; ejecuta analyzers y reglas en orden de id; valida la salida contra el catálogo
+    de propiedades; persiste con `put_idempotent`; cierra el Run como última escritura. Ejecuta un plan; **no decide qué
+    ejecutar**. Diagnóstico, composición del informe y `WorkflowState` quedan fuera.
+  - **D-C5 — Fallo:** cualquier excepción deja el Run `failed`; sus objetos quedan (append-only) pero ningún informe los
+    acepta; un Run `failed` no se reanuda (se crea otro).
+  - **D-C6 — Limitaciones de cierre:** la revisión de cierre del Run lleva `limitations: list[str]` (entradas rechazadas,
+    descartes, Collections `partial`/`failed`, campos no autoritativos). Su forma estructurada sigue abierta.
+  - **D-C7 — Ensamblador (ADR-020):** nuevas comprobaciones: todo objeto de análisis del informe pertenece a un Run
+    `completed`; los `NormalizationOutcome` fijados por cada Run del informe existen.
+- **Consecuencias:** `Run` gana el plan y las limitaciones de cierre, con comprobación de revisión; paquete `runs`;
+  `.importlinter` (capa nueva y listas de contratos); test de arquitectura con módulo de prueba (patrón de ADR-024);
+  `ReportAssembler`; el slice de la Fase 0 pasa por el ejecutor. `WorkflowState` no cambia (revisión abierta).
+- **Invariantes:** A-1, A-2, A-5; E-1 (`runs` no importa `interpreters`, `reports`, `workflows`, `agents` ni LLM); E-2
+  (plan fijado e inmutable); E-3 (cierre `completed` el último; informes solo con Runs `completed`); E-4 (el ejecutor no
+  decide qué se ejecuta); E-5 (un Run `failed` no se reanuda).
+- **Modifica o enmienda (al aceptarse):** implementa ADR-025 y ADR-026 y **cierra OI-003**; **precisa ADR-025**
+  (`consumed_collection_ids` derivado, no almacenado); **amplía ADR-020** (dos comprobaciones nuevas); **cambia
+  `pipeline-layers`** (ADR-010; el número de contratos no cambia); resuelve el punto 7 de ADR-039.
+
+### ADR-043 — `Observation`, `DataAvailability`, contratos de `Analyzer` y `Rule`, y separación de dominios
+- **Estado:** PROPUESTA. Implementación NO autorizada.
+- **Problema:** `Metric.value: float` no representa datos categóricos ni disponibilidad; `Rule` solo recibe `Metric` y no
+  tiene contexto, así que no puede aplicar las reglas de ausencia; `Observation` y `DataAvailability` están aprobadas
+  pero sin mecanismo; nada impide mezclar la lógica de dominios distintos.
+- **Contexto:** ADR-029 (`Observation` general; `Metric` se conserva como concepto; mecanismo "especialización, vista
+  tipada o catálogo de métricas", sin eliminación ciega; objetivo de compatibilidad "no romper `Metric`"); ADR-028 y
+  COLLECTOR_ARCHITECTURE §6.3 (disponibilidad y cinco reglas de uso); ADR-018 (`Metric` entidad con provenance); ADR-017
+  (`Rule` → `RuleResult`, `params_model`); ADR-014 (evidencia); ADR-036 I-9 (`LinkEdge` solo en el Run); ADR-039 I-D;
+  COLLECTOR_ARCHITECTURE §8.3 ("mejor renombrarla y ampliarla que tener dos modelos casi iguales"); separación GSC/GEO
+  decidida por el usuario (ROADMAP, secuencia de desarrollo). [O] No hay métricas guardadas en ningún store.
+- **Decisiones:**
+  - **D-D1 — `Observation` única entidad de medición (OD-A2):** campos de SPEC-PIPE-002 A4, `run_id` obligatorio, id
+    determinista a partir de `run_id` y la clave natural. **`Metric` deja de ser entidad persistida:** el catálogo de
+    propiedades declara las propiedades de tipo métrica y `Metric` es una vista tipada no persistida.
+    *Alternativas:* (A) entidades independientes (las métricas no tendrían disponibilidad: falla con GSC `no_data` y con
+    `insufficient_data`; dos caminos de evidencia); (B) `Metric` como subclase (polimorfismo en el storage por clase y
+    resolución ambigua de `observation_id`); ampliar `Metric` con `JsonValue` (llamar métrica a "title ausente" es falso;
+    ADR-029 ya eligió el nombre).
+  - **D-D2 — Contrato del `Analyzer` (OD-A4):** `analyze(inputs: Sequence[AnalysisInput], run) -> AnalyzerResult(
+    observations, limitations)`, con `produces`. Sustituye al contrato actual en una capa. Sin encadenamiento en la v1.
+    *Alternativa:* convivencia temporal (dos contratos públicos).
+  - **D-D3 — `DataAvailability` y ausencias:** se implementa el enum de ADR-028. La ausencia de campo la traduce el
+    analyzer desde `unavailable`; la ausencia de sujeto exige `zero_value` o `no_data` + Collection `complete` +
+    `absence_semantics` que lo permita + registro `normalized` sin descartes. **O-5:** nunca se infiere ausencia de que
+    falte una observación. La representación de `mapping_unverified` queda **abierta** (OD-A3).
+  - **D-D4 — Contrato de `Rule` (N2):** `evaluate(input: RuleInput, params, run) -> RuleResult`; la regla declara
+    `consumes`; `RuleInput` = observaciones consumidas + `RuleContext` de solo lectura (estado, modo, cobertura,
+    `absence_semantics` y resultado de normalización por Collection). Las reglas no acceden al storage y registran en su
+    paso de provenance los hechos de contexto usados. `RuleResult` y `params_model` no cambian. *Alternativas:* mantener
+    `Sequence[Metric]` (sin datos categóricos ni contexto); pasar el storage a la regla (rompe la pureza y la
+    reproducibilidad).
+  - **D-D5 — Referencias:** `Evidence.metric_id` → `observation_id`; `Finding.metric_ids` → `observation_ids`;
+    `Diagnosis.affected_metric_ids` → `affected_observation_ids`; `AuditReport.metric_ids` → `observation_ids` (solo las
+    observaciones citadas). Las referencias por nombre de métrica (`ValidationPlan.metric`,
+    `Recommendation.target_metric`, `Experiment.dependent_metrics`) pasan a ser ids de propiedad.
+  - **D-D6 — Catálogo de propiedades (OD-A5):** por dominio, ids con prefijo, `version` explícita, cargador común. El
+    formato queda **abierto** hasta el vertical slice; la migración de la Fase 0 usa un formato provisional versionado.
+  - **D-D7 — Separación de dominios (N7):** subpaquetes por dominio en `analyzers` y `rules` y contrato `independence`
+    de import-linter, activo cuando existan dos dominios con código.
+- **Consecuencias:** modelos `Observation` y `DataAvailability`; se eliminan la entidad `Metric` y su schema; cambian
+  `Evidence`, `Finding`, `Diagnosis`, `AuditReport` y sus schemas; `protocols` (`Analyzer`, `Rule`, `RuleInput`,
+  `RuleContext`); `SearchCtrAnalyzer` y `CtrOpportunityRule` migran; ids de observaciones, evidencias y findings
+  deterministas dentro del Run; el `ReportAssembler` resuelve observaciones.
+- **Invariantes:** O-1…O-5, R-1, R-2, D-1, A-3, A-4, A-7 (SPEC-PIPE-002 §5).
+- **Modifica o enmienda (al aceptarse):** implementa ADR-028 y ADR-029; **enmienda la nota de compatibilidad de
+  ADR-029** (el mecanismo elegido es catálogo + vista tipada; `Metric` se conserva como concepto, no como entidad),
+  aceptado por el usuario en DECIDE; **enmienda ADR-018** en lo que respecta a `Metric`; **enmienda ADR-017** (firma de
+  `Rule.evaluate`); **enmienda el texto de ADR-036** sobre las salidas persistentes de `LinkEdge` (`Observation`,
+  `Evidence`, `Finding`); **precisa la regla 1 de COLLECTOR_ARCHITECTURE §6.3** (cero descartes).
 
 ### Decisiones sin cambio estructural
 - **H-8 — `ProducerType`:** **confirmación**, no cambio. Se mantiene el modelo existente y sus restricciones: `REPORTER` puede producir `AuditReport` pero no `Evidence` (ADR-023).

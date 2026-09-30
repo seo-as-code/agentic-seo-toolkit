@@ -25,9 +25,10 @@ Conversation history is not authoritative when it conflicts with repository docu
 
 ## Repository Independence and Data Governance
 
-The repository is being prepared to live outside its current parent folder (`parent-workspace/`) as a
-fully independent project. The physical move has not happened yet; no architecture, contract or
-code changes are involved.
+The repository is a fully independent project. It was moved out of its former parent folder
+(`parent-workspace/`) into a plain container folder that is not a git repository and holds no agent
+instructions; the Python environment was recreated at the new location. No architecture, contract or
+code changes were involved.
 
 - The original Phase 0 specification is kept as a byte-identical historical record in
   `docs/history/FASE-0-agentic-seo-toolkit.md` (see `docs/history/README.md`).
@@ -141,7 +142,11 @@ Completed:
 
 STATUS: BLOCKED
 
-IMPLEMENTATION: NOT AUTHORIZED
+IMPLEMENTATION: NOT AUTHORIZED (no Screaming Frog implementation of any kind is authorized)
+
+CRITICAL PATH: PARKED (2026-09-30) — the integration is out of the Toolkit critical path. It is blocked only by
+empirical evidence (B-4, B-5) and a user confirmation (B-6); no other Toolkit work depends on it, and no new work may
+require Screaming Frog data while it is parked. The architecture blockers B-2 and B-3 were closed by ADR-039.
 
 Specification:
 
@@ -207,11 +212,16 @@ IMPLEMENTATION: NOT AUTHORIZED
 Formalized:
 
 - ADR-036 amendment A2 (accepted, not implemented): `configuration_unknown` reason (PD-2); "mapping not verified"
-  is a verification state, not absence — representation BLOCKED (OD-12); source-truncated lists are document-order
+  is a verification state, not absence — representation decided in ADR-039 (`mapping_unverified`); source-truncated lists are document-order
   prefixes (supports PD-1); 0..1 `HtmlDocument` confirmed for text-only, rendering needs a future ADR (PD-3);
 - ADR-038 (principles accepted; structure accepted in amendment A1 — OD-1 V2 and coverage option A; not implemented):
   import context for `import_export` sources
   (PD-5) and Collection status ≠ crawl completeness, Coverage Analysis as a future capability (PD-6);
+- ADR-039 (accepted, not implemented; generic, all sources): a minimal `NormalizationOutcome` per
+  (Collection, normalizer, version) — `normalized` (object counts, zero allowed) or `rejected` (closed reason codes),
+  written after the objects; an import rejection rejects the interpretation and leaves the Collection unchanged
+  (closes OD-9 narrowed). Third `Unavailability` level `mapping_unverified` with an empty value (closes OD-12;
+  amends the ADR-036 D-1e wording);
 - PD-1 mapping, PD-4, PD-7, PD-8, PD-9, PD-10: decisions of the specification (§31).
 
 `HtmlDocument.headings[]` is NORMALIZED: the canonical H1–H6 structure of the document. Screaming Frog
@@ -276,7 +286,7 @@ The purpose is to prevent incorrect interpretation of otherwise ambiguous source
 
 ## G2 — Extraction Configuration
 
-STATUS: DECIDED (ADR-036 A2.1, PD-2; not implemented) — "mapping not verified" representation BLOCKED (OD-12)
+STATUS: DECIDED (ADR-036 A2.1, PD-2; not implemented) — "mapping not verified" representation DECIDED (ADR-039; not implemented)
 
 Problem:
 
@@ -292,7 +302,7 @@ unknown configuration ≠ feature disabled.
 
 Decision: `configuration_unknown` is a reason of `not_available` (not a new absence category).
 "We have the RAW value but its canonical mapping is not verified" is a verification/mapping state, not absence;
-its representation is BLOCKED (OD-12).
+its representation is the `Unavailability` level `mapping_unverified`, with an empty value (ADR-039; not implemented).
 
 ---
 
@@ -568,6 +578,9 @@ The audit problem defines the required evidence.
 IMPLEMENTATION: NOT AUTHORIZED
 
 Current Screaming Frog integration must remain in analysis / verification / architecture work.
+No Screaming Frog implementation of any kind is authorized, and the integration is parked out of the critical path.
+
+ADR-039 (`NormalizationOutcome`, `mapping_unverified`) is accepted but its implementation is NOT authorized.
 
 Do NOT implement:
 
@@ -591,9 +604,10 @@ The current blocking items for the first Screaming Frog integration (Internal �
 Architecture (structure not decided; must not be invented):
 
 1. ~~B-1 — `import_metadata` structure (OD-1)~~ — specification AUTHORIZED (V2; ADR-038 A1); implementation not authorized;
-2. B-2 — OD-9 (narrowed): where/when an import rejection is recorded and the terminal Collection status
-   (crawl completeness itself is future Coverage Analysis, not a blocker);
-3. B-3 — representation of "mapping not verified" (OD-12; ADR-036 A2.2).
+2. ~~B-2 — OD-9 (narrowed): where/when an import rejection is recorded and the terminal Collection status~~ —
+   RESOLVED in ADR-039 (`NormalizationOutcome`; the Collection is unchanged);
+3. ~~B-3 — representation of "mapping not verified" (OD-12; ADR-036 A2.2)~~ — RESOLVED in ADR-039
+   (`mapping_unverified`).
 
 Empirical verification (SF 19.8, controlled site):
 
@@ -612,8 +626,11 @@ Remaining 19.8 verifications that do not block the first integration because the
 V-a (Size), V-b (extraction defaults), V-d (Status), V-e / V-f (directive formats), V5 / V6 (redirects, depth),
 V7 (additional columns), V14 (truncation).
 
-Open decisions (specification §26): OD-3, OD-5, OD-6, OD-7, OD-8, OD-9 (narrowed), OD-10, OD-11, OD-12
-(OD-2 and OD-4 closed in Round 3; OD-1 specification authorized).
+Open decisions (specification §26): OD-3, OD-5, OD-6, OD-7, OD-8, OD-10, OD-11
+(OD-2 and OD-4 closed in Round 3; OD-1 specification authorized; OD-9 narrowed and OD-12 closed in ADR-039).
+
+B-4, B-5 and B-6 remain pending evidence or confirmation. They block only SPEC-SF-001, which is parked out of the
+critical path; they do not block the rest of the Toolkit.
 
 Where verification cannot be obtained:
 
@@ -641,35 +658,39 @@ These remain future architecture/specification work.
 
 # Immediate Next Actions
 
-## Step 1 (VERIFY)
+Development sequence (decided by the user, `docs/ROADMAP.md`): generic shared infrastructure →
+native-crawler vertical slice → Search/SEO domain (GSC) → AI Visibility domain (GEO, independent and later; not
+advanced). GSC and GEO are independent domains: they reuse the generic infrastructure but share no domain models,
+metrics or analysis logic, and are not implemented together by default. The nature of `AIVisibilityObservation`
+remains open.
 
-Produce Screaming Frog 19.8 verification exports on a controlled site, V1 and V-n first (specification §28).
+## Step 1 (SPECIFY → VERIFY → DECIDE)
+
+Review the joint specification of the generic infrastructure, both DRAFT:
+
+- `docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md` (SPEC-PIPE-001: 1B.4 + ADR-039 implementation);
+- `docs/specifications/ANALYSIS_ENTRY.md` (SPEC-PIPE-002: analysis entry, closes OI-003).
+
+Decide OD-P1…OD-P7 and OD-A1…OD-A5, and create the proposed ADRs (A–D) once decided.
 
 ## Step 2
 
-Run `architecture-decision` with model proposals for OD-9 (narrowed: recording of an import rejection) and
-OD-12 (mapping-not-verified state) in one session; record the resulting ADR(s).
+Only after explicit authorization, implement SPEC-PIPE-001 by layers (L0–L5), then SPEC-PIPE-002 (M0–M3).
 
 ## Step 3
 
-Confirm the full §12.2 column table and ADR-036 D-1f (OD-7).
+Specify and build the native-crawler vertical slice (validation, no new sources).
 
-## Step 4
+## Screaming Frog (parked; reactivation only)
 
-Confirm the reading of PD-4 for 301/302 (specification §31: "not automatically" = the 3xx status alone never
-creates a document; ADR-036 D-1j unchanged).
+Not on the critical path. When reactivated:
 
-## Step 5
-
-Update the specification state (BLOCKED → VERIFIED only when §29.1 is met).
-
-## Step 6
-
-Re-evaluate the implementation gate.
-
-## Step 7
-
-Only after explicit authorization, proceed with the relevant implementation.
+1. produce Screaming Frog 19.8 verification exports on a controlled site, V1 and V-n first (specification §28) — B-4, B-5;
+2. confirm the full §12.2 column table and ADR-036 D-1f (OD-7) — B-6;
+3. confirm the reading of PD-4 for 301/302 (specification §31: "not automatically" = the 3xx status alone never
+   creates a document; ADR-036 D-1j unchanged);
+4. update the specification state (BLOCKED → VERIFIED only when §29.1 is met);
+5. re-evaluate the implementation gate; implement only after explicit authorization.
 
 ---
 
@@ -725,15 +746,19 @@ PHASE 1B.2: COMPLETE
 
 PHASE 1B.3a: COMPLETE
 
-SCREAMING FROG INTEGRATION: BLOCKED (SPEC-SF-001) — Round 3 completed, PD-1 … PD-10 approved,
-formalized in ADR-036 A2 and ADR-038
+SCREAMING FROG INTEGRATION: BLOCKED (SPEC-SF-001) and PARKED out of the critical path — Round 3 completed,
+PD-1 … PD-10 approved, formalized in ADR-036 A2, ADR-038 and ADR-039; architecture blockers closed; pending
+B-4, B-5 (evidence) and B-6 (confirmation)
+
+ADR-039: ACCEPTED, NOT IMPLEMENTED
 
 IMPLEMENTATION: NOT AUTHORIZED
 
+GENERIC INFRASTRUCTURE: SPEC-PIPE-001 and SPEC-PIPE-002 — DRAFT (joint specification)
+
 NEXT:
 
-VERIFY: SF 19.8 exports (V1, V-n)
-∥ architecture decisions on structure (OD-9 narrowed, OD-12); OD-1 specification authorized
-→ OD-7 confirmation
-→ implementation gate
-→ authorized implementation
+review and decide SPEC-PIPE-001 / SPEC-PIPE-002 (OD-P*, OD-A*) → ADRs A–D
+→ implementation gate → SPEC-PIPE-001 (L0–L5) → SPEC-PIPE-002 (M0–M3)
+→ native-crawler vertical slice
+→ Search/SEO domain (GSC) → AI Visibility domain (GEO, later, independent)
