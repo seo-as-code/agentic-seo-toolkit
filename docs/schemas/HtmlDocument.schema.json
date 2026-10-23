@@ -336,10 +336,11 @@
       "type": "object"
     },
     "Unavailability": {
-      "description": "Why a normalized field is not authoritative (ADR-036).\n\nExactly the two ADR-028 ``DataAvailability`` values with their approved meaning; this is\n**not** ``DataAvailability`` (deferred to ``Observation``).",
+      "description": "Why a normalized field is not authoritative (ADR-036 D-1e as amended by ADR-039); not ``DataAvailability``.\n\nOnly ``not_supported`` and ``not_available`` mean the data is absent. ``mapping_unverified``\nmeans the data is in the RAW but its mapping to the canonical field is not verified.",
       "enum": [
         "not_supported",
-        "not_available"
+        "not_available",
+        "mapping_unverified"
       ],
       "title": "Unavailability",
       "type": "string"

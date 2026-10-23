@@ -43,6 +43,7 @@ from agentic_seo.models import (
 )
 from agentic_seo.models.enums import (
     CausalClaimLevel,
+    CollectionMode,
     ConfidenceMethod,
     Effort,
     EvidenceNature,
@@ -119,6 +120,7 @@ def collection(**kw: Any) -> Collection:
         "project_id": "prj_1",
         "source_id": SOURCE_ID,
         "capability_id": "search.performance",
+        "mode": CollectionMode.PULL_API,
         "requested_at": T0,
     }
     return Collection(**{**base, **kw})

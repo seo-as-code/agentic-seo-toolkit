@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "description": "What makes an entry ``artifact_verified``: a RawArtifact of the same Collection + method.\n\nThe model checks the shape only; that the artifact belongs to the Collection needs the store.",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "raw_artifact_id": {
+      "minLength": 1,
+      "title": "Raw Artifact Id",
+      "type": "string"
+    },
+    "method": {
+      "minLength": 1,
+      "title": "Method",
+      "type": "string"
+    }
+  },
+  "required": [
+    "raw_artifact_id",
+    "method"
+  ],
+  "title": "ImportEvidence",
+  "type": "object"
+}

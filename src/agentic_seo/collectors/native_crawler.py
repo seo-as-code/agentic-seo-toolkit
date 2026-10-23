@@ -56,7 +56,7 @@ from agentic_seo.models import (
     Source,
     new_id,
 )
-from agentic_seo.models.enums import AcquisitionOutcome, SkipReason, SourceType
+from agentic_seo.models.enums import AcquisitionOutcome, CollectionMode, SkipReason, SourceType
 from agentic_seo.web.content import (
     ContentDecodingError,
     decode_content_encoding,
@@ -519,6 +519,7 @@ class NativeCrawler:
             project_id=project.id,
             source_id=SOURCE_ID,
             capability_id=capability,
+            mode=CollectionMode.CRAWL,
             requested_at=self.clock.now(),
             request=request.model_dump(mode="json"),
         )

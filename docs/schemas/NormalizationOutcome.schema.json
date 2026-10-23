@@ -1,0 +1,271 @@
+{
+  "$defs": {
+    "DiscardReason": {
+      "description": "Why one unit was discarded during a normalization (ADR-041, SPEC-PIPE-001 C6). Closed set.\n\nA defect in what the source sent (404, empty or truncated body…) is data, never a discard.",
+      "enum": [
+        "unit_incomplete",
+        "unit_ambiguous",
+        "unit_malformed",
+        "unit_invalid",
+        "unit_unsupported"
+      ],
+      "title": "DiscardReason",
+      "type": "string"
+    },
+    "JsonValue": {},
+    "NormalizationOutcomeKind": {
+      "description": "Result of interpreting the raws of one Collection (ADR-039, ADR-041). No third state.",
+      "enum": [
+        "normalized",
+        "rejected"
+      ],
+      "title": "NormalizationOutcomeKind",
+      "type": "string"
+    },
+    "ProducerType": {
+      "description": "Origin: who produced an object (ADR-014).",
+      "enum": [
+        "collector",
+        "normalizer",
+        "analyzer",
+        "rule",
+        "llm",
+        "human",
+        "agent",
+        "reporter"
+      ],
+      "title": "ProducerType",
+      "type": "string"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "description": "Where an object comes from (ADR-005, ADR-026, ADR-033).\n\n- ``source_ids``: providers (``Source.id``) the object's data comes from.\n- ``collection_ids``: acquisitions (``Collection.id``) involved.\n- ``raw_artifact_ids``: physical artifacts (``RawArtifact.id``) involved.\n- ``run_id``: the analysis run. ``None`` for acquisition objects (RawArtifact and\n  normalized data), which belong to a Collection, not to a Run.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "collection_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Collection Ids",
+          "type": "array"
+        },
+        "raw_artifact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Raw Artifact Ids",
+          "type": "array"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Id"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/TransformationStep"
+          },
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "title": "Provenance",
+      "type": "object"
+    },
+    "TransformationStep": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step_id": {
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        },
+        "producer_type": {
+          "$ref": "#/$defs/ProducerType"
+        },
+        "producer_id": {
+          "minLength": 1,
+          "title": "Producer Id",
+          "type": "string"
+        },
+        "producer_version": {
+          "minLength": 1,
+          "title": "Producer Version",
+          "type": "string"
+        },
+        "input_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Input Ids",
+          "type": "array"
+        },
+        "input_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Hash"
+        },
+        "output_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Output Ids",
+          "type": "array"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        },
+        "executed_at": {
+          "format": "date-time",
+          "title": "Executed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "producer_type",
+        "producer_id",
+        "producer_version",
+        "executed_at"
+      ],
+      "title": "TransformationStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "revision": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "collection_id": {
+      "minLength": 1,
+      "title": "Collection Id",
+      "type": "string"
+    },
+    "normalizer_id": {
+      "minLength": 1,
+      "title": "Normalizer Id",
+      "type": "string"
+    },
+    "normalizer_version": {
+      "minLength": 1,
+      "title": "Normalizer Version",
+      "type": "string"
+    },
+    "outcome": {
+      "$ref": "#/$defs/NormalizationOutcomeKind"
+    },
+    "object_counts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "title": "Object Counts",
+      "type": "object"
+    },
+    "discarded_units": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/DiscardReason"
+      },
+      "title": "Discarded Units",
+      "type": "object"
+    },
+    "unverified_fields": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Unverified Fields",
+      "type": "object"
+    },
+    "objects_digest": {
+      "title": "Objects Digest",
+      "type": "string"
+    },
+    "inputs_digest": {
+      "title": "Inputs Digest",
+      "type": "string"
+    },
+    "reason_codes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Reason Codes",
+      "type": "array"
+    },
+    "details": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Details",
+      "type": "object"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    }
+  },
+  "required": [
+    "id",
+    "collection_id",
+    "normalizer_id",
+    "normalizer_version",
+    "outcome",
+    "objects_digest",
+    "inputs_digest",
+    "provenance"
+  ],
+  "title": "NormalizationOutcome",
+  "type": "object"
+}

@@ -1,0 +1,212 @@
+{
+  "$defs": {
+    "ImportCatalogRef": {
+      "additionalProperties": false,
+      "description": "The source's import catalog the envelope was filled against: id + version (ADR-038 A1).",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "catalog_id": {
+          "minLength": 1,
+          "title": "Catalog Id",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "catalog_id",
+        "version"
+      ],
+      "title": "ImportCatalogRef",
+      "type": "object"
+    },
+    "ImportEntryBasis": {
+      "description": "Why a ``known`` entry is known (ADR-038 A1). ``known`` is not the same as verified.",
+      "enum": [
+        "declared",
+        "artifact_verified"
+      ],
+      "title": "ImportEntryBasis",
+      "type": "string"
+    },
+    "ImportEntryState": {
+      "description": "State of one ``import_metadata`` entry (ADR-038 A1). ``unknown`` is never ``false``.",
+      "enum": [
+        "known",
+        "unknown",
+        "not_applicable"
+      ],
+      "title": "ImportEntryState",
+      "type": "string"
+    },
+    "ImportEvidence": {
+      "additionalProperties": false,
+      "description": "What makes an entry ``artifact_verified``: a RawArtifact of the same Collection + method.\n\nThe model checks the shape only; that the artifact belongs to the Collection needs the store.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "raw_artifact_id": {
+          "minLength": 1,
+          "title": "Raw Artifact Id",
+          "type": "string"
+        },
+        "method": {
+          "minLength": 1,
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "raw_artifact_id",
+        "method"
+      ],
+      "title": "ImportEvidence",
+      "type": "object"
+    },
+    "ImportMetadataEntry": {
+      "additionalProperties": false,
+      "description": "One entry of the import context: exactly one of ``known`` | ``unknown`` | ``not_applicable``.\n\n``value`` and ``basis`` exist if and only if ``known`` (``None`` counts as no value);\n``artifact_verified`` requires ``evidence``; ``not_applicable`` requires ``justification``.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/ImportEntryState"
+        },
+        "value": {
+          "$ref": "#/$defs/JsonValue",
+          "default": null
+        },
+        "basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportEntryBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "justification": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Justification"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "title": "ImportMetadataEntry",
+      "type": "object"
+    },
+    "ImportMetadataGroup": {
+      "additionalProperties": false,
+      "description": "A group of entries (e.g. ``extraction_config``); its sub-entries have the same states.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "entries": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ImportMetadataEntry"
+          },
+          "title": "Entries",
+          "type": "object"
+        }
+      },
+      "title": "ImportMetadataGroup",
+      "type": "object"
+    },
+    "JsonValue": {}
+  },
+  "additionalProperties": false,
+  "description": "Generic import context of an ``import_export`` Collection (ADR-038 A1, SPEC-PIPE-001 C4).\n\nHolds only what the RAW does not contain; nothing derivable is declared. At this generic\nlevel no content entry is mandatory: the source's import catalog decides that, and the\nnormalization checks it (a non-conforming context is ``rejected``, ADR-039).",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "catalog": {
+      "$ref": "#/$defs/ImportCatalogRef"
+    },
+    "declared_by": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Declared By"
+    },
+    "notes": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Notes"
+    },
+    "entries": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ImportMetadataEntry"
+          },
+          {
+            "$ref": "#/$defs/ImportMetadataGroup"
+          }
+        ]
+      },
+      "title": "Entries",
+      "type": "object"
+    }
+  },
+  "required": [
+    "catalog"
+  ],
+  "title": "ImportMetadataEnvelope",
+  "type": "object"
+}

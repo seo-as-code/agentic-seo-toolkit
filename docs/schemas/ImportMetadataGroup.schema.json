@@ -1,0 +1,127 @@
+{
+  "$defs": {
+    "ImportEntryBasis": {
+      "description": "Why a ``known`` entry is known (ADR-038 A1). ``known`` is not the same as verified.",
+      "enum": [
+        "declared",
+        "artifact_verified"
+      ],
+      "title": "ImportEntryBasis",
+      "type": "string"
+    },
+    "ImportEntryState": {
+      "description": "State of one ``import_metadata`` entry (ADR-038 A1). ``unknown`` is never ``false``.",
+      "enum": [
+        "known",
+        "unknown",
+        "not_applicable"
+      ],
+      "title": "ImportEntryState",
+      "type": "string"
+    },
+    "ImportEvidence": {
+      "additionalProperties": false,
+      "description": "What makes an entry ``artifact_verified``: a RawArtifact of the same Collection + method.\n\nThe model checks the shape only; that the artifact belongs to the Collection needs the store.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "raw_artifact_id": {
+          "minLength": 1,
+          "title": "Raw Artifact Id",
+          "type": "string"
+        },
+        "method": {
+          "minLength": 1,
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "raw_artifact_id",
+        "method"
+      ],
+      "title": "ImportEvidence",
+      "type": "object"
+    },
+    "ImportMetadataEntry": {
+      "additionalProperties": false,
+      "description": "One entry of the import context: exactly one of ``known`` | ``unknown`` | ``not_applicable``.\n\n``value`` and ``basis`` exist if and only if ``known`` (``None`` counts as no value);\n``artifact_verified`` requires ``evidence``; ``not_applicable`` requires ``justification``.",
+      "properties": {
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/ImportEntryState"
+        },
+        "value": {
+          "$ref": "#/$defs/JsonValue",
+          "default": null
+        },
+        "basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportEntryBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "justification": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Justification"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "title": "ImportMetadataEntry",
+      "type": "object"
+    },
+    "JsonValue": {}
+  },
+  "additionalProperties": false,
+  "description": "A group of entries (e.g. ``extraction_config``); its sub-entries have the same states.",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "entries": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ImportMetadataEntry"
+      },
+      "title": "Entries",
+      "type": "object"
+    }
+  },
+  "title": "ImportMetadataGroup",
+  "type": "object"
+}

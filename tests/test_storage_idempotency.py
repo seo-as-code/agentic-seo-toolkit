@@ -15,7 +15,7 @@ from agentic_seo.models import (
     TransformationStep,
     semantically_equal,
 )
-from agentic_seo.models.enums import AcquisitionOutcome, CollectionStatus, ProducerType, SourceType
+from agentic_seo.models.enums import AcquisitionOutcome, CollectionMode, CollectionStatus, ProducerType, SourceType
 from agentic_seo.storage.filesystem import (
     FilesystemRepository,
     IdempotencyConflictError,
@@ -46,6 +46,7 @@ def collection(**changes: object) -> Collection:
         "project_id": "prj_idem",
         "source_id": "fixture_source",
         "capability_id": "fixture.capability",
+        "mode": CollectionMode.PULL_API,
         "requested_at": T0,
         "request": {"z": 1, "a": [1, 2]},
     }

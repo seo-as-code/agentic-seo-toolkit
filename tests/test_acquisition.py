@@ -15,6 +15,7 @@ import pytest
 from pydantic import ValidationError
 
 from agentic_seo.models import (
+    AgenticBaseModel,
     Collection,
     CollectionAttempt,
     Evidence,
@@ -30,11 +31,24 @@ from agentic_seo.models import (
     new_id,
     utc_now,
 )
-from agentic_seo.models.collection import ALLOWED_TRANSITIONS, TERMINAL_STATUSES, check_collection_revision
+from agentic_seo.models.collection import (
+    ALLOWED_TRANSITIONS,
+    IMMUTABLE_FIELDS,
+    TERMINAL_STATUSES,
+    ImportCatalogRef,
+    ImportEvidence,
+    ImportMetadataEntry,
+    ImportMetadataEnvelope,
+    ImportMetadataGroup,
+    check_collection_revision,
+)
 from agentic_seo.models.enums import (
     AcquisitionOutcome,
+    CollectionMode,
     CollectionStatus,
     EvidenceNature,
+    ImportEntryBasis,
+    ImportEntryState,
     ProducerType,
     SourceType,
 )
@@ -53,6 +67,7 @@ PROJECT_A = "prj_a"
 PROJECT_B = "prj_b"
 SOURCE_ID = "fixture_source"
 CAPABILITY_ID = "fixture.capability"
+MODE = CollectionMode.PULL_API
 REQUEST: dict[str, object] = {"endpoint": "fixture/v1", "locale": "es-ES", "items": ["a", "b"], "limit": 10}
 T0 = datetime(2026, 9, 1, 10, 0, tzinfo=UTC)
 PAYLOAD = json.dumps({"rows": [{"url": "https://example.com/", "value": 1}]}).encode("utf-8")
@@ -64,6 +79,7 @@ def make_collection(project_id: str = PROJECT_A, **changes: object) -> Collectio
         "project_id": project_id,
         "source_id": SOURCE_ID,
         "capability_id": CAPABILITY_ID,
+        "mode": MODE,
         "requested_at": T0,
         "request": dict(REQUEST),
     }
@@ -111,7 +127,7 @@ def test_collection_valid_creation_defaults_to_requested() -> None:
     assert col.revision == 1
     assert col.attempts == [] and col.raw_artifact_ids == []
     assert col.started_at is None and col.finished_at is None
-    assert col.request_fingerprint == compute_request_fingerprint(SOURCE_ID, CAPABILITY_ID, col.request)
+    assert col.request_fingerprint == compute_request_fingerprint(SOURCE_ID, CAPABILITY_ID, MODE, col.request)
 
 
 @pytest.mark.parametrize("field", ["project_id", "source_id", "capability_id"])
@@ -269,7 +285,7 @@ def test_acquisition_identity_is_immutable_across_revisions() -> None:
     col = make_collection().start(at=T0)
     moved = col.new_revision(
         capability_id="other.capability",
-        request_fingerprint=compute_request_fingerprint(SOURCE_ID, "other.capability", col.request),
+        request_fingerprint=compute_request_fingerprint(SOURCE_ID, "other.capability", MODE, col.request),
     )
     with pytest.raises(ValueError, match="capability_id is immutable"):
         check_collection_revision(col, moved)
@@ -288,6 +304,145 @@ def test_attempts_and_raw_listing_are_append_only() -> None:
 def test_time_order_is_validated() -> None:
     with pytest.raises(ValidationError, match="started_at must be >= requested_at"):
         make_collection().start(at=T0 - timedelta(seconds=1))
+
+
+# -- Collection.mode and import_metadata (ADR-040, ADR-038 A1; SPEC-PIPE-001 C3, C4) --------------
+
+ENVELOPE = ImportMetadataEnvelope(
+    catalog=ImportCatalogRef(catalog_id="fixture.export", version="1"),
+    declared_by="operator",
+    entries={
+        "tool_version": ImportMetadataEntry(state=ImportEntryState.KNOWN, value="1.0", basis=ImportEntryBasis.DECLARED),
+        "truncation": ImportMetadataEntry(state=ImportEntryState.UNKNOWN),
+        "rendering_config": ImportMetadataEntry(
+            state=ImportEntryState.NOT_APPLICABLE, justification="rendering_mode is text_only"
+        ),
+        "extraction_config": ImportMetadataGroup(
+            entries={
+                "titles": ImportMetadataEntry(
+                    state=ImportEntryState.KNOWN,
+                    value="enabled",
+                    basis=ImportEntryBasis.ARTIFACT_VERIFIED,
+                    evidence=ImportEvidence(raw_artifact_id="raw_config", method="config_file"),
+                ),
+                "custom": ImportMetadataEntry(state=ImportEntryState.UNKNOWN),
+            }
+        ),
+    },
+)
+
+
+def make_import(**changes: object) -> Collection:
+    return make_collection(**{"mode": CollectionMode.IMPORT_EXPORT, "import_metadata": ENVELOPE, **changes})
+
+
+def test_collection_mode_is_mandatory() -> None:
+    data = make_collection().model_dump()
+    del data["mode"], data["request_fingerprint"]
+    with pytest.raises(ValidationError, match="mode"):
+        Collection.model_validate(data)
+
+
+def test_collection_modes_are_the_four_of_collector_architecture() -> None:
+    assert [m.value for m in CollectionMode] == ["pull_api", "import_export", "crawl", "manual_entry"]
+    with pytest.raises(ValidationError):
+        make_collection(mode="scrape")
+
+
+def test_mode_is_part_of_the_request_fingerprint() -> None:
+    pull = make_collection(mode=CollectionMode.PULL_API)
+    manual = make_collection(mode=CollectionMode.MANUAL_ENTRY)
+    assert pull.request == manual.request
+    assert pull.request_fingerprint != manual.request_fingerprint
+    assert manual.request_fingerprint == compute_request_fingerprint(
+        SOURCE_ID, CAPABILITY_ID, CollectionMode.MANUAL_ENTRY, manual.request
+    )
+    with pytest.raises(ValidationError, match="request_fingerprint does not match"):
+        make_collection(mode=CollectionMode.MANUAL_ENTRY, request_fingerprint=pull.request_fingerprint)
+
+
+def test_import_metadata_is_not_part_of_the_fingerprint() -> None:
+    other = ENVELOPE.model_copy(update={"notes": "second declaration"})
+    assert make_import().request_fingerprint == make_import(import_metadata=other).request_fingerprint
+
+
+def test_import_metadata_exists_if_and_only_if_mode_is_import_export() -> None:
+    assert make_import().import_metadata == ENVELOPE
+    with pytest.raises(ValidationError, match="import_metadata is required if and only if"):
+        make_collection(mode=CollectionMode.IMPORT_EXPORT)
+    for mode in (CollectionMode.PULL_API, CollectionMode.CRAWL, CollectionMode.MANUAL_ENTRY):
+        assert make_collection(mode=mode).import_metadata is None
+        with pytest.raises(ValidationError, match="import_metadata is required if and only if"):
+            make_collection(mode=mode, import_metadata=ENVELOPE)
+
+
+def test_mode_and_import_metadata_are_immutable_across_revisions() -> None:
+    assert {"mode", "import_metadata"} <= set(IMMUTABLE_FIELDS)
+    col = make_collection().start(at=T0)
+    manual = CollectionMode.MANUAL_ENTRY
+    moved = col.new_revision(
+        mode=manual,
+        request_fingerprint=compute_request_fingerprint(SOURCE_ID, CAPABILITY_ID, manual, col.request),
+    )
+    with pytest.raises(ValueError, match="mode is immutable"):
+        check_collection_revision(col, moved)
+    imp = make_import().start(at=T0)
+    corrected = imp.new_revision(import_metadata=ENVELOPE.model_copy(update={"notes": "corrected"}))
+    with pytest.raises(ValueError, match="import_metadata is immutable"):
+        check_collection_revision(imp, corrected)
+
+
+def test_import_metadata_round_trips_with_groups() -> None:
+    col = make_import()
+    again = Collection.model_validate_json(col.model_dump_json())
+    assert again == col
+    assert again.import_metadata is not None
+    group = again.import_metadata.entries["extraction_config"]
+    assert isinstance(group, ImportMetadataGroup)
+    assert group.entries["titles"].basis is ImportEntryBasis.ARTIFACT_VERIFIED
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        ({"state": "known"}, "has a value if and only if it is known"),
+        ({"state": "known", "value": "x"}, "has a basis if and only if it is known"),
+        ({"state": "unknown", "value": "x"}, "has a value if and only if it is known"),
+        ({"state": "unknown", "basis": "declared"}, "has a basis if and only if it is known"),
+        ({"state": "known", "value": "x", "basis": "artifact_verified"}, "evidence if and only if"),
+        (
+            {"state": "known", "value": "x", "basis": "declared", "evidence": {"raw_artifact_id": "r", "method": "m"}},
+            "evidence if and only if",
+        ),
+        ({"state": "not_applicable"}, "justification if and only if it is not_applicable"),
+        ({"state": "unknown", "justification": "because"}, "justification if and only if it is not_applicable"),
+        ({"state": "unknown", "comment": "extra"}, "Extra inputs are not permitted"),
+    ],
+)
+def test_import_entry_structure_is_validated(entry: dict[str, object], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        ImportMetadataEntry.model_validate(entry)
+
+
+def test_import_envelope_structure_is_validated() -> None:
+    catalog = {"catalog_id": "fixture.export", "version": "1"}
+    declared = {"state": "known", "value": 1, "basis": "declared"}
+    with pytest.raises(ValidationError, match="declared_by is required"):
+        ImportMetadataEnvelope.model_validate({"catalog": catalog, "entries": {"limit": declared}})
+    with pytest.raises(ValidationError, match="declared_by is required"):
+        ImportMetadataEnvelope.model_validate({"catalog": catalog, "entries": {"group": {"entries": {"a": declared}}}})
+    with pytest.raises(ValidationError, match="non-empty"):
+        ImportMetadataEnvelope.model_validate({"catalog": catalog, "entries": {"": {"state": "unknown"}}})
+    with pytest.raises(ValidationError):
+        ImportMetadataEnvelope.model_validate({"catalog": {"catalog_id": "fixture.export"}})  # version required
+    # generic level: no content entry is mandatory (the source's catalog decides, at normalization)
+    assert ImportMetadataEnvelope.model_validate({"catalog": catalog}).entries == {}
+
+
+def test_a_structurally_invalid_envelope_does_not_create_the_collection() -> None:
+    bad = {"catalog": {"catalog_id": "fixture.export", "version": "1"}, "entries": {"x": {"state": "known"}}}
+    with pytest.raises(ValidationError):
+        make_collection(mode=CollectionMode.IMPORT_EXPORT, import_metadata=bad)
 
 
 # -- RawArtifact + storage ------------------------------------------------------------------
@@ -617,8 +772,20 @@ def test_assembler_rejects_raw_not_listed_by_its_finished_collection(repo: Files
 # -- JSON Schemas -----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("model", [Collection, CollectionAttempt, RawArtifact])
-def test_exported_schema_matches_model(model: type[Collection | CollectionAttempt | RawArtifact]) -> None:
+@pytest.mark.parametrize(
+    "model",
+    [
+        Collection,
+        CollectionAttempt,
+        RawArtifact,
+        ImportCatalogRef,
+        ImportEvidence,
+        ImportMetadataEntry,
+        ImportMetadataGroup,
+        ImportMetadataEnvelope,
+    ],
+)
+def test_exported_schema_matches_model(model: type[AgenticBaseModel]) -> None:
     path = SCHEMAS / f"{model.__name__}.schema.json"
     assert path.is_file()
     assert json.loads(path.read_text(encoding="utf-8")) == model.model_json_schema()
@@ -627,7 +794,16 @@ def test_exported_schema_matches_model(model: type[Collection | CollectionAttemp
 def test_collection_schema_declares_lifecycle_fields() -> None:
     schema = Collection.model_json_schema()
     props = schema["properties"]
-    for field in ("status", "attempts", "started_at", "finished_at", "request_fingerprint", "raw_artifact_ids"):
+    for field in (
+        "mode",
+        "import_metadata",
+        "status",
+        "attempts",
+        "started_at",
+        "finished_at",
+        "request_fingerprint",
+        "raw_artifact_ids",
+    ):
         assert field in props
     assert "provenance" not in props
     status_enum = schema["$defs"]["CollectionStatus"]["enum"]

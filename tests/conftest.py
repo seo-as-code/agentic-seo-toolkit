@@ -14,6 +14,8 @@ from agentic_seo.models import (
     Collection,
     Diagnosis,
     EvidenceLink,
+    ImportCatalogRef,
+    ImportMetadataEnvelope,
     Metric,
     Period,
     Project,
@@ -31,6 +33,7 @@ from agentic_seo.models import (
 from agentic_seo.models.enums import (
     AcquisitionOutcome,
     CausalClaimLevel,
+    CollectionMode,
     CollectionStatus,
     ConfidenceMethod,
     Effort,
@@ -136,8 +139,12 @@ def run_vertical_slice(tmp_path: Path) -> SliceResult:
         project_id=project.id,
         source_id=source.id,
         capability_id="search.performance",
+        mode=CollectionMode.IMPORT_EXPORT,
         requested_at=utc_now(),
         request={"file": FIXTURE.name},
+        import_metadata=ImportMetadataEnvelope(
+            catalog=ImportCatalogRef(catalog_id="fixture.performance_csv", version="1")
+        ),
     )
     repo.put(collection)  # revision 1: requested
     collection = collection.start()

@@ -20,7 +20,9 @@ it; **canonical URL** means only the ``rel=canonical`` signal (``HtmlDocument.ca
 Absence (ADR-036 D-1e): a field not listed in ``unavailable`` is authoritative, so ``None`` or
 ``[]`` means *observed absent*. ``not_supported``: the source never provides it (value must be
 empty). ``not_available`` + reason: the source could, but this acquisition cannot tell the full
-value (scalars must be ``None``; lists are lower bounds).
+value (scalars must be ``None``; lists are lower bounds). ``mapping_unverified`` (ADR-039): the
+data is in the RAW but its mapping is not verified, so the field is not authoritative and **not**
+absent (value must be empty, no reason). The native crawler never uses it.
 
 No analysis fields here (no indexability, inlinks, word counts, duplicates or judgments).
 The legacy ``Page`` model is superseded by ``HtmlDocument`` for crawl snapshots; ``Page`` stays an
@@ -54,6 +56,8 @@ class FieldUnavailability(ValueObject):
             raise ValueError("a not_supported field has no reason")
         if self.availability is Unavailability.NOT_AVAILABLE and self.reason is None:
             raise ValueError("a not_available field requires a reason")
+        if self.availability is Unavailability.MAPPING_UNVERIFIED and self.reason is not None:
+            raise ValueError("a mapping_unverified field has no reason")
         return self
 
 
@@ -149,6 +153,8 @@ def _check_unavailable(obj: Any, unavailable: dict[str, FieldUnavailability], al
             raise ValueError(f"{path} is not_supported but has a value")
         if state.availability is Unavailability.NOT_AVAILABLE and not is_list and value is not None:
             raise ValueError(f"{path} is not_available: a scalar must be None (lists are lower bounds)")
+        if state.availability is Unavailability.MAPPING_UNVERIFIED and value not in (None, []):
+            raise ValueError(f"{path} is mapping_unverified but has a value")
 
 
 def _check_acquisition_provenance(obj: Any, anchor: str) -> None:

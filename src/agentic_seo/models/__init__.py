@@ -17,6 +17,11 @@ from agentic_seo.models.collection import (
     CollectionAttempt,
     CoverageReport,
     FailedUnit,
+    ImportCatalogRef,
+    ImportEvidence,
+    ImportMetadataEntry,
+    ImportMetadataEnvelope,
+    ImportMetadataGroup,
     SkippedUnit,
     check_collection_revision,
     compute_request_fingerprint,
@@ -39,6 +44,7 @@ from agentic_seo.models.experiment import ArmSpec, Experiment, ExperimentResult
 from agentic_seo.models.finding import Finding
 from agentic_seo.models.llm import LLMCall
 from agentic_seo.models.metric import Metric, Period
+from agentic_seo.models.normalization import NormalizationOutcome
 from agentic_seo.models.project import Project
 from agentic_seo.models.provenance import (
     Evidence,
@@ -63,6 +69,7 @@ ENTITY_MODELS: tuple[type[EntityModel], ...] = (
     Source,
     Collection,
     RawArtifact,
+    NormalizationOutcome,
     Evidence,
     Metric,
     SearchPerformance,
@@ -86,6 +93,11 @@ VALUE_OBJECT_MODELS: tuple[type[ValueObject], ...] = (
     CoverageReport,
     FailedUnit,
     SkippedUnit,
+    ImportCatalogRef,
+    ImportEvidence,
+    ImportMetadataEntry,
+    ImportMetadataGroup,
+    ImportMetadataEnvelope,
     FieldUnavailability,
     UrlReference,
     RobotsDirectives,
@@ -149,10 +161,16 @@ __all__ = [
     "HreflangAlternate",
     "HtmlDocument",
     "HttpResponseFacts",
+    "ImportCatalogRef",
+    "ImportEvidence",
+    "ImportMetadataEntry",
+    "ImportMetadataEnvelope",
+    "ImportMetadataGroup",
     "LLMCall",
     "Link",
     "LinkHeaderEntry",
     "Metric",
+    "NormalizationOutcome",
     "Outcome",
     "PendingAction",
     "Period",

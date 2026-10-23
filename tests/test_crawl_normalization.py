@@ -274,6 +274,15 @@ def test_unavailable_contract_is_validated() -> None:
         FieldUnavailability(availability=Unavailability.NOT_AVAILABLE)
     with pytest.raises(ValidationError, match="has no reason"):
         FieldUnavailability(availability=Unavailability.NOT_SUPPORTED, reason=UnavailableReason.BODY_TRUNCATED)
+    # ADR-039 / SPEC-PIPE-001 C8: mapping_unverified is a level without a reason
+    with pytest.raises(ValidationError, match="mapping_unverified field has no reason"):
+        FieldUnavailability(availability=Unavailability.MAPPING_UNVERIFIED, reason=UnavailableReason.BODY_TRUNCATED)
+    assert FieldUnavailability(availability=Unavailability.MAPPING_UNVERIFIED).reason is None
+
+
+def test_unavailability_levels_are_the_three_of_adr_039() -> None:
+    assert [u.value for u in Unavailability] == ["not_supported", "not_available", "mapping_unverified"]
+    assert "not ``DataAvailability``" in (Unavailability.__doc__ or "")
 
 
 def test_unavailable_values_must_be_consistent(crawled: tuple[Collection, list[CrawlResource | HtmlDocument]]) -> None:
@@ -288,6 +297,22 @@ def test_unavailable_values_must_be_consistent(crawled: tuple[Collection, list[C
         )
     with pytest.raises(ValidationError, match="cannot be declared unavailable"):
         HtmlDocument.model_validate({**data, "unavailable": {"word_count": NOT_SUPPORTED.model_dump()}})
+
+
+def test_mapping_unverified_field_must_be_empty(crawled: tuple[Collection, list[CrawlResource | HtmlDocument]]) -> None:
+    """The owning model enforces the empty value (C8): None for scalars, [] for lists; a value is an error."""
+    _, objects = crawled
+    unverified = FieldUnavailability(availability=Unavailability.MAPPING_UNVERIFIED).model_dump()
+    doc = next(d for d in documents(objects).values() if d.titles and d.html_lang)
+    data = doc.model_dump()
+    with pytest.raises(ValidationError, match="mapping_unverified but has a value"):
+        HtmlDocument.model_validate({**data, "unavailable": {"titles": unverified}})
+    with pytest.raises(ValidationError, match="mapping_unverified but has a value"):
+        HtmlDocument.model_validate({**data, "unavailable": {"html_lang": unverified}})
+    emptied = HtmlDocument.model_validate(
+        {**data, "titles": [], "html_lang": None, "unavailable": {"titles": unverified, "html_lang": unverified}}
+    )
+    assert emptied.unavailable["titles"].availability is Unavailability.MAPPING_UNVERIFIED
 
 
 # -- determinism and idempotency (I-12, ADR-037) -----------------------------------------------------------

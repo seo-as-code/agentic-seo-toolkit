@@ -575,12 +575,31 @@ The audit problem defines the required evidence.
 
 # Current Implementation Gate
 
-IMPLEMENTATION: NOT AUTHORIZED
+IMPLEMENTATION: AUTHORIZED only for SPEC-PIPE-001 (layers L0–L5, incremental gates; AUTHORIZE 2026-10-04).
+Everything else: NOT AUTHORIZED.
 
 Current Screaming Frog integration must remain in analysis / verification / architecture work.
 No Screaming Frog implementation of any kind is authorized, and the integration is parked out of the critical path.
 
-ADR-039 (`NormalizationOutcome`, `mapping_unverified`) is accepted but its implementation is NOT authorized.
+SPEC-PIPE-001 (generic acquisition and normalization contracts) is **VERIFIED** (DECIDE, 2026-10-04) and
+**implementation is AUTHORIZED** (AUTHORIZE, 2026-10-04) under ADR-040 / ADR-041 (accepted), which also covers the
+implementation of ADR-039 (`NormalizationOutcome`, `mapping_unverified`). Scope and gates:
+
+- layers in order L0 (models) → L1 (catalogs) → L2 (collector) → L3 (contracts + normalization driver) → L4 (storage)
+  → L5 (contract tests + test domain); each layer IMPLEMENT → TEST → VALIDATE before the next one starts; FREEZE at
+  the end;
+- per layer, report: what was implemented, files changed, tests run and results, regressions, validation against
+  the specification, and whether the layer is VALIDATED;
+- if a layer fails: STOP; classify as implementation defect / specification contradiction / missing contract /
+  unresolved decision / test defect; a real contradiction with the specification or an accepted ADR requires a user
+  decision before any architecture change;
+- out of scope: SPEC-PIPE-002, ADR-042 / ADR-043, the OPEN FOR PIPE-002 points and every decision left open in
+  SPEC-PIPE-001 §8 (no speculative abstractions to resolve them); no LLMs, agents or workflows; Phase 0 history unchanged.
+
+Layer status: **L0 IMPLEMENTED and VALIDATED** (2026-10-22: models and enums; pytest 653 passed / 1 skipped, ruff,
+mypy and import-linter green). L1–L5 not yet IMPLEMENTED.
+
+SPEC-PIPE-002 is UNDER_REVIEW and ADR-042 / ADR-043 are PROPOSED: NOT AUTHORIZED.
 
 Do NOT implement:
 
@@ -664,18 +683,22 @@ advanced). GSC and GEO are independent domains: they reuse the generic infrastru
 metrics or analysis logic, and are not implemented together by default. The nature of `AIVisibilityObservation`
 remains open.
 
-## Step 1 (SPECIFY → VERIFY → DECIDE)
+## Step 1 (SPECIFY → VERIFY → DECIDE) — done for SPEC-PIPE-001
 
-Review the joint specification of the generic infrastructure, both DRAFT:
-
-- `docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md` (SPEC-PIPE-001: 1B.4 + ADR-039 implementation);
-- `docs/specifications/ANALYSIS_ENTRY.md` (SPEC-PIPE-002: analysis entry, closes OI-003).
-
-Decide OD-P1…OD-P7 and OD-A1…OD-A5, and create the proposed ADRs (A–D) once decided.
+- `docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md` (SPEC-PIPE-001: 1B.4 + ADR-039 implementation):
+  **VERIFIED** (2026-10-04) after three VERIFY rounds and the final §11 VERIFY (PASS). Governing decisions:
+  ADR-040 and ADR-041, **ACCEPTED** (2026-10-04); their amendments to ADR-027, ADR-034, ADR-036 and ADR-039 are
+  recorded as notes in `docs/DECISIONS.md` (not implemented).
+- `docs/specifications/ANALYSIS_ENTRY.md` (SPEC-PIPE-002: analysis entry, closes OI-003): **UNDER_REVIEW**;
+  ADR-042 / ADR-043 **PROPOSED**. It must align with SPEC-PIPE-001 (never the reverse); three points are recorded as
+  OPEN FOR PIPE-002 (`MeasurementKind` duplicated in M0; A4.1 assumes `measurement_kind` per capability; `RuleContext`
+  assumes an `absence_semantics` structure that is still open).
 
 ## Step 2
 
-Only after explicit authorization, implement SPEC-PIPE-001 by layers (L0–L5), then SPEC-PIPE-002 (M0–M3).
+SPEC-PIPE-001 implementation **AUTHORIZED** (2026-10-04). L0 VALIDATED (2026-10-22). Next action: **IMPLEMENT L1**
+(catalogs), then TEST and VALIDATE L1 before L2; continue layer by layer (L0–L5) → FREEZE. Then re-verify SPEC-PIPE-002 against the validated SPEC-PIPE-001, decide
+ADR-042 / ADR-043, and only after its own authorization implement it (M0–M3).
 
 ## Step 3
 
@@ -752,13 +775,18 @@ B-4, B-5 (evidence) and B-6 (confirmation)
 
 ADR-039: ACCEPTED, NOT IMPLEMENTED
 
-IMPLEMENTATION: NOT AUTHORIZED
+ADR-040, ADR-041: ACCEPTED (2026-10-04), implementation AUTHORIZED, NOT IMPLEMENTED
 
-GENERIC INFRASTRUCTURE: SPEC-PIPE-001 and SPEC-PIPE-002 — DRAFT (joint specification)
+ADR-042, ADR-043: PROPOSED
+
+IMPLEMENTATION: AUTHORIZED only for SPEC-PIPE-001 (L0–L5, incremental gates); everything else NOT AUTHORIZED
+
+GENERIC INFRASTRUCTURE: SPEC-PIPE-001 — VERIFIED, implementation AUTHORIZED (2026-10-04), L0 VALIDATED (2026-10-22);
+SPEC-PIPE-002 — UNDER_REVIEW
 
 NEXT:
 
-review and decide SPEC-PIPE-001 / SPEC-PIPE-002 (OD-P*, OD-A*) → ADRs A–D
-→ implementation gate → SPEC-PIPE-001 (L0–L5) → SPEC-PIPE-002 (M0–M3)
+IMPLEMENT L1 → TEST → VALIDATE → … → L5 → FREEZE (SPEC-PIPE-001)
+→ re-verify and decide SPEC-PIPE-002 / ADR-042–043 → SPEC-PIPE-002 (M0–M3)
 → native-crawler vertical slice
 → Search/SEO domain (GSC) → AI Visibility domain (GEO, later, independent)

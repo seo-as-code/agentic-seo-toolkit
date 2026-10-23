@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "description": "The source's import catalog the envelope was filled against: id + version (ADR-038 A1).",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "catalog_id": {
+      "minLength": 1,
+      "title": "Catalog Id",
+      "type": "string"
+    },
+    "version": {
+      "minLength": 1,
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "catalog_id",
+    "version"
+  ],
+  "title": "ImportCatalogRef",
+  "type": "object"
+}

@@ -38,7 +38,7 @@ from agentic_seo.collectors.native_crawler import (
 )
 from agentic_seo.collectors.runner import AcquisitionReport, AcquisitionRunner, RawSink, terminal_status
 from agentic_seo.models import Collection, CoverageReport, FailedUnit, Project, RawArtifact, SkippedUnit
-from agentic_seo.models.enums import AcquisitionOutcome, CollectionStatus, SkipReason, SourceType
+from agentic_seo.models.enums import AcquisitionOutcome, CollectionMode, CollectionStatus, SkipReason, SourceType
 from agentic_seo.protocols import Collector
 from agentic_seo.storage.filesystem import FilesystemRepository
 
@@ -158,6 +158,7 @@ def test_request_defaults_are_the_approved_policy(project: Project, repo: Filesy
         "max_redirects": 10,
     }
     assert col.source_id == SOURCE_ID and col.capability_id == CRAWL_PAGE_INVENTORY
+    assert col.mode is CollectionMode.CRAWL and col.import_metadata is None  # ADR-040
     assert col.status is CollectionStatus.REQUESTED
 
 

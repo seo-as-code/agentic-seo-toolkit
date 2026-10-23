@@ -12,6 +12,12 @@ Lifecycle (every change is a new revision, never an overwrite)::
 Retries are ``attempts`` inside the same Collection; they never create a new Collection.
 Cross-revision rules (legal transitions, immutable fields, append-only lists) live in
 ``check_collection_revision``; the storage applies them on every ``put``.
+
+``mode`` (ADR-040) is mandatory, immutable and part of ``request_fingerprint``. ``import_metadata``
+(ADR-038 A1) exists if and only if ``mode`` is ``import_export`` and is immutable too. The model
+checks only the envelope's structure: conformity with the source's import catalog is decided by
+the normalization (ADR-039), and that ``mode`` is admitted by the capability is checked by whoever
+creates the Collection (it needs the catalog).
 """
 
 from __future__ import annotations
@@ -23,7 +29,14 @@ from typing import Any, Self
 from pydantic import Field, JsonValue, model_validator
 
 from agentic_seo.models.base import EntityModel, Sha256, UtcDatetime, ValueObject, utc_now
-from agentic_seo.models.enums import AcquisitionOutcome, CollectionStatus, SkipReason
+from agentic_seo.models.enums import (
+    AcquisitionOutcome,
+    CollectionMode,
+    CollectionStatus,
+    ImportEntryBasis,
+    ImportEntryState,
+    SkipReason,
+)
 
 TERMINAL_STATUSES = frozenset(
     {
@@ -53,18 +66,30 @@ ALLOWED_TRANSITIONS: dict[CollectionStatus, frozenset[CollectionStatus]] = {
     CollectionStatus.NOT_ATTEMPTED: frozenset(),
 }
 
-IMMUTABLE_FIELDS = ("project_id", "source_id", "capability_id", "requested_at", "request", "request_fingerprint")
-"""Identity of the acquisition: fixed at revision 1."""
+IMMUTABLE_FIELDS = (
+    "project_id",
+    "source_id",
+    "capability_id",
+    "mode",
+    "requested_at",
+    "request",
+    "request_fingerprint",
+    "import_metadata",
+)
+"""Identity of the acquisition: fixed at revision 1 (ADR-034, ADR-040)."""
 
 
-def compute_request_fingerprint(source_id: str, capability_id: str, request: dict[str, JsonValue]) -> str:
-    """sha256 of the canonical JSON of ``source_id + capability_id + request`` (§5, ADR-034).
+def compute_request_fingerprint(
+    source_id: str, capability_id: str, mode: CollectionMode, request: dict[str, JsonValue]
+) -> str:
+    """sha256 of the canonical JSON of ``source_id + capability_id + mode + request`` (ADR-034, ADR-040).
 
-    Excludes timestamps, the project (fingerprints are compared inside one project's store) and
-    anything not in ``request``. Canonical form: sorted keys, no whitespace, UTF-8.
+    Excludes timestamps, the project (fingerprints are compared inside one project's store),
+    ``import_metadata`` and anything not in ``request``. Canonical form: sorted keys, no
+    whitespace, UTF-8.
     """
     canonical = json.dumps(
-        {"source_id": source_id, "capability_id": capability_id, "request": request},
+        {"source_id": source_id, "capability_id": capability_id, "mode": mode.value, "request": request},
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
@@ -74,7 +99,90 @@ def compute_request_fingerprint(source_id: str, capability_id: str, request: dic
 
 
 def _fingerprint_from_data(data: dict[str, Any]) -> str:
-    return compute_request_fingerprint(data["source_id"], data["capability_id"], data["request"])
+    if not all(name in data for name in ("source_id", "capability_id", "mode", "request")):
+        return ""  # an identity field already failed validation; that error is the one reported
+    return compute_request_fingerprint(data["source_id"], data["capability_id"], data["mode"], data["request"])
+
+
+class ImportCatalogRef(ValueObject):
+    """The source's import catalog the envelope was filled against: id + version (ADR-038 A1)."""
+
+    catalog_id: str = Field(min_length=1)
+    version: str = Field(min_length=1)
+
+
+class ImportEvidence(ValueObject):
+    """What makes an entry ``artifact_verified``: a RawArtifact of the same Collection + method.
+
+    The model checks the shape only; that the artifact belongs to the Collection needs the store.
+    """
+
+    raw_artifact_id: str = Field(min_length=1)
+    method: str = Field(min_length=1)
+
+
+class ImportMetadataEntry(ValueObject):
+    """One entry of the import context: exactly one of ``known`` | ``unknown`` | ``not_applicable``.
+
+    ``value`` and ``basis`` exist if and only if ``known`` (``None`` counts as no value);
+    ``artifact_verified`` requires ``evidence``; ``not_applicable`` requires ``justification``.
+    """
+
+    state: ImportEntryState
+    value: JsonValue = None
+    basis: ImportEntryBasis | None = None
+    evidence: ImportEvidence | None = None
+    justification: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def _check_state(self) -> Self:
+        known = self.state is ImportEntryState.KNOWN
+        if known != (self.value is not None):
+            raise ValueError("an import entry has a value if and only if it is known")
+        if known != (self.basis is not None):
+            raise ValueError("an import entry has a basis if and only if it is known")
+        if (self.basis is ImportEntryBasis.ARTIFACT_VERIFIED) != (self.evidence is not None):
+            raise ValueError("an import entry has evidence if and only if its basis is artifact_verified")
+        if (self.state is ImportEntryState.NOT_APPLICABLE) != (self.justification is not None):
+            raise ValueError("an import entry has a justification if and only if it is not_applicable")
+        return self
+
+
+class ImportMetadataGroup(ValueObject):
+    """A group of entries (e.g. ``extraction_config``); its sub-entries have the same states."""
+
+    entries: dict[str, ImportMetadataEntry] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _check_keys(self) -> Self:
+        if any(not key for key in self.entries):
+            raise ValueError("import entry names must be non-empty")
+        return self
+
+
+class ImportMetadataEnvelope(ValueObject):
+    """Generic import context of an ``import_export`` Collection (ADR-038 A1, SPEC-PIPE-001 C4).
+
+    Holds only what the RAW does not contain; nothing derivable is declared. At this generic
+    level no content entry is mandatory: the source's import catalog decides that, and the
+    normalization checks it (a non-conforming context is ``rejected``, ADR-039).
+    """
+
+    catalog: ImportCatalogRef
+    declared_by: str | None = Field(default=None, min_length=1)  # alias or role, never personal data
+    notes: str | None = None  # informative only
+    entries: dict[str, ImportMetadataEntry | ImportMetadataGroup] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _check_envelope(self) -> Self:
+        if any(not key for key in self.entries):
+            raise ValueError("import entry names must be non-empty")
+        leaves: list[ImportMetadataEntry] = []
+        for item in self.entries.values():
+            leaves.extend(item.entries.values() if isinstance(item, ImportMetadataGroup) else [item])
+        if self.declared_by is None and any(e.basis is ImportEntryBasis.DECLARED for e in leaves):
+            raise ValueError("declared_by is required when an entry has basis 'declared'")
+        return self
 
 
 class CollectionAttempt(ValueObject):
@@ -134,10 +242,12 @@ class CoverageReport(ValueObject):
 class Collection(EntityModel):
     project_id: str = Field(min_length=1)
     source_id: str = Field(min_length=1)  # provider (Source.id)
-    capability_id: str = Field(min_length=1)  # e.g. "search.performance"
+    capability_id: str = Field(min_length=1)  # e.g. "crawl.page_inventory"
+    mode: CollectionMode  # mandatory, immutable, part of the fingerprint (ADR-040)
     requested_at: UtcDatetime
     request: dict[str, JsonValue] = Field(default_factory=dict)  # canonical parameters, never secrets
     request_fingerprint: Sha256 = Field(default_factory=_fingerprint_from_data)
+    import_metadata: ImportMetadataEnvelope | None = None  # if and only if mode is import_export
     status: CollectionStatus = CollectionStatus.REQUESTED
     started_at: UtcDatetime | None = None
     finished_at: UtcDatetime | None = None
@@ -149,9 +259,11 @@ class Collection(EntityModel):
 
     @model_validator(mode="after")
     def _check_local_consistency(self) -> Self:
-        expected = compute_request_fingerprint(self.source_id, self.capability_id, self.request)
+        expected = compute_request_fingerprint(self.source_id, self.capability_id, self.mode, self.request)
         if self.request_fingerprint != expected:
-            raise ValueError("request_fingerprint does not match source_id + capability_id + request")
+            raise ValueError("request_fingerprint does not match source_id + capability_id + mode + request")
+        if (self.mode is CollectionMode.IMPORT_EXPORT) != (self.import_metadata is not None):
+            raise ValueError("import_metadata is required if and only if mode is 'import_export'")
         if [a.attempt for a in self.attempts] != list(range(1, len(self.attempts) + 1)):
             raise ValueError("attempts must be numbered 1..n in order")
         if len(set(self.raw_artifact_ids)) != len(self.raw_artifact_ids):
