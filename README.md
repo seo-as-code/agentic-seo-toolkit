@@ -1,226 +1,180 @@
 # Agentic SEO Toolkit
 
-**An evidence-first platform for SEO, GEO and AI-visibility audits, built specification-first, where every finding can
-be traced back to the exact raw data that supports it.**
+**Una plataforma de auditoría SEO, GEO y de visibilidad en IA basada en evidencia, construida a partir de
+especificaciones, en la que cada hallazgo se puede trazar hasta el dato original exacto que lo respalda.**
 
-> **Status: active development, pre-alpha.** The acquisition and normalization infrastructure is implemented and
-> tested; the analysis domains are specified or planned. This repository shows how the system is being designed and
-> built, not a finished product. See [Status](#status-at-a-glance) and [`PROJECT_STATE.md`](PROJECT_STATE.md).
+> **Estado: en desarrollo activo, pre-alfa.** La infraestructura de adquisición y normalización está implementada y
+> probada; los dominios de análisis están especificados o planificados. Este repositorio muestra cómo se está diseñando
+> y construyendo el sistema, no un producto terminado. Ver [Estado](#estado-de-un-vistazo) y
+> [`PROJECT_STATE.md`](PROJECT_STATE.md).
 >
-> *Leer en español: [README.es.md](README.es.md).*
+> *Read in English: [README.en.md](README.en.md).*
 
 ---
 
-## Why this project exists
+## Por qué existe este proyecto
 
-Most SEO and GEO audits mix three things that should be kept apart: **what the data says**, **what someone thinks it
-means** and **what should be done about it**. Numbers in a slide rarely trace back to the export they came from, the
-same audit run twice does not give the same result, and AI-generated audits sound confident without showing their
-evidence.
+La mayoría de las auditorías SEO y GEO mezclan tres cosas que deberían ir separadas: **qué dicen los datos**, **qué
+cree alguien que significan** y **qué habría que hacer**. Las cifras de una presentación rara vez se pueden trazar
+hasta el export del que salieron, la misma auditoría ejecutada dos veces no da el mismo resultado, y las auditorías
+generadas con IA suenan seguras sin enseñar su evidencia.
 
-Agentic SEO Toolkit is an attempt to fix that at the architecture level:
+Agentic SEO Toolkit intenta resolverlo desde la arquitectura:
 
-- **URL / domain + project context in → prioritised, evidence-backed actions out.** The project context matters:
-  brand, competitors, markets, languages, connected accounts and prompt sets decide what can honestly be analysed.
-- **Every recommendation is traceable**: Recommendation → Diagnosis → Finding → Evidence → normalized object →
-  raw artifact (content-addressed with sha256) → acquisition → source.
-- **Deterministic core first.** Acquisition, normalization, metrics and rules are reproducible and explainable without
-  LLMs. Language models and agents come later, on top, and only where an evaluation harness shows they beat a fixed
-  workflow.
-- **Honest epistemics.** The system separates *observed*, *derived*, *estimated* and *inferred* claims, and never
-  treats "no data" as "zero".
+- **Entra una URL o dominio con su contexto de proyecto; salen acciones priorizadas y respaldadas por evidencia.** El
+  contexto importa: marca, competidores, mercados, idiomas, cuentas conectadas y conjuntos de prompts determinan qué
+  se puede analizar con honestidad.
+- **Cada recomendación es trazable**: Recomendación → Diagnóstico → Finding → Evidencia → objeto normalizado → dato
+  raw (direccionado por sha256) → adquisición → fuente.
+- **Núcleo determinista primero.** Adquisición, normalización, métricas y reglas son reproducibles y explicables sin
+  LLM. Los modelos de lenguaje y los agentes llegan después, por encima, y solo donde un sistema de evaluación
+  demuestre que superan a un workflow fijo.
+- **Honestidad epistémica.** El sistema distingue afirmaciones *observadas*, *derivadas*, *estimadas* e *inferidas*,
+  y nunca trata "sin datos" como "cero".
 
-### Target scope: five domains
+### Alcance objetivo: cinco dominios
 
-| Domain | Question it answers | Typical evidence |
+| Dominio | Pregunta que responde | Evidencia típica |
 |---|---|---|
-| Technical & on-page SEO | Can search engines and AI crawlers fetch, render, index and understand the site? | own crawler, crawl exports, field and lab performance data |
-| Search performance | How does the site actually perform in search? | Search Console, analytics |
-| Search intelligence | What does the search landscape look like (SERPs, keywords, competitors, features)? | SERP and keyword data providers |
-| AI visibility / GEO | How does a brand appear, get cited or get recommended in AI answers? | AI answers collected with a versioned prompt set |
-| Local & entity | Is the entity consistent and present across listings and directories? | business profiles, listing platforms |
+| SEO técnico y on-page | ¿Pueden los buscadores y los crawlers de IA descargar, renderizar, indexar y entender el sitio? | crawler propio, exports de crawlers, datos de rendimiento de campo y laboratorio |
+| Search performance | ¿Cómo rinde realmente el sitio en búsqueda? | Search Console, analítica |
+| Search intelligence | ¿Cómo es el entorno de búsqueda (SERPs, keywords, competidores, features)? | proveedores de datos de SERP y keywords |
+| Visibilidad en IA / GEO | ¿Cómo aparece una marca, se cita o se recomienda en respuestas de IA? | respuestas de IA obtenidas con un conjunto de prompts versionado |
+| Local y entidad | ¿Es coherente y está presente la entidad en fichas y directorios? | perfiles de negocio, plataformas de listings |
 
-The domains **share the evidence infrastructure but not their models**: search performance and AI visibility never
-share metrics or analysis logic. Product direction: [`docs/PRODUCT_VISION.md`](docs/PRODUCT_VISION.md) (draft).
+Los dominios **comparten la infraestructura de evidencia, pero no sus modelos**: search performance y visibilidad en
+IA nunca comparten métricas ni lógica de análisis. Dirección de producto:
+[`docs/PRODUCT_VISION.md`](docs/PRODUCT_VISION.md) (borrador).
 
 ---
 
-## Status at a glance
+## Estado de un vistazo
 
-*Last validated state: November 2026 (development currently paused at a clean checkpoint).*
+*Último estado validado: noviembre de 2026 (el desarrollo está en pausa en un punto de control limpio).*
 
-| Area | State | Where to look |
+| Área | Estado | Dónde mirar |
 |---|---|---|
-| Phase 0: architecture, typed contracts, offline vertical slice (synthetic CSV → normalized data → metric → rule → finding → integrity-checked JSON report) | **Implemented and validated** | [`docs/PHASE0_REPORT.md`](docs/PHASE0_REPORT.md), `tests/test_vertical_slice.py` |
-| Acquisition infrastructure: `Source` → `Collection` (lifecycle, attempts, request fingerprint) → `RawArtifact`; append-only storage; project isolation | **Implemented and validated** | ADR-033, ADR-034, `src/agentic_seo/storage/` |
-| Native crawler: HTTP fetch, crawl inventory, robots.txt (RFC 9309), sitemaps, coverage report, politeness limits | **Implemented and validated** | ADR-035, `src/agentic_seo/collectors/`, `src/agentic_seo/web/` |
-| Normalized crawl model: `CrawlResource`, `HttpResponseFacts`, `HtmlDocument`, `Link`; deterministic ids; idempotent writes | **Implemented and validated** | ADR-036, ADR-037, `src/agentic_seo/normalizers/http_exchange.py` |
-| Generic acquisition & normalization contracts (SPEC-PIPE-001) | **Verified and authorized; layer L0 implemented and validated; L1–L5 next** | [`docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md`](docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md) |
-| Analysis entry: `Run`, `Observation`, `Analyzer`, `Rule` (SPEC-PIPE-002) | **Under review** | [`docs/specifications/ANALYSIS_ENTRY.md`](docs/specifications/ANALYSIS_ENTRY.md) |
-| Crawl-export integration (desktop crawler CSVs) | **Specified, blocked on evidence, parked** | [`docs/specifications/SF_INTEGRATION.md`](docs/specifications/SF_INTEGRATION.md) |
-| Search performance, search intelligence, AI visibility, local & entity domains | **Designed (sources, models, priorities); not implemented** | `docs/SOURCE_*.md`, [`docs/SEARCH_INTELLIGENCE.md`](docs/SEARCH_INTELLIGENCE.md) |
-| LLM interpretation, agents | **Deliberately not started**: gated by an evaluation harness | [`docs/ROADMAP.md`](docs/ROADMAP.md) |
+| Fase 0: arquitectura, contratos tipados, vertical slice offline (CSV sintético → datos normalizados → métrica → regla → finding → informe JSON con comprobación de integridad) | **Implementado y validado** | [`docs/PHASE0_REPORT.md`](docs/PHASE0_REPORT.md), `tests/test_vertical_slice.py` |
+| Infraestructura de adquisición: `Source` → `Collection` (ciclo de vida, intentos, huella de la petición) → `RawArtifact`; storage append-only; aislamiento por proyecto | **Implementado y validado** | ADR-033, ADR-034, `src/agentic_seo/storage/` |
+| Crawler nativo: descarga HTTP, inventario de crawl, robots.txt (RFC 9309), sitemaps, informe de cobertura, límites de cortesía | **Implementado y validado** | ADR-035, `src/agentic_seo/collectors/`, `src/agentic_seo/web/` |
+| Modelo normalizado de crawl: `CrawlResource`, `HttpResponseFacts`, `HtmlDocument`, `Link`; ids deterministas; escrituras idempotentes | **Implementado y validado** | ADR-036, ADR-037, `src/agentic_seo/normalizers/http_exchange.py` |
+| Contratos genéricos de adquisición y normalización (SPEC-PIPE-001) | **Verificada y autorizada; capa L0 implementada y validada; siguen L1–L5** | [`docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md`](docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md) |
+| Entrada al análisis: `Run`, `Observation`, `Analyzer`, `Rule` (SPEC-PIPE-002) | **En revisión** | [`docs/specifications/ANALYSIS_ENTRY.md`](docs/specifications/ANALYSIS_ENTRY.md) |
+| Integración de exports de crawlers de escritorio (CSV) | **Especificada, bloqueada por evidencia, aparcada** | [`docs/specifications/SF_INTEGRATION.md`](docs/specifications/SF_INTEGRATION.md) |
+| Dominios search performance, search intelligence, visibilidad en IA, local y entidad | **Diseñados (fuentes, modelos, prioridades); no implementados** | `docs/SOURCE_*.md`, [`docs/SEARCH_INTELLIGENCE.md`](docs/SEARCH_INTELLIGENCE.md) |
+| Interpretación con LLM, agentes | **No iniciados a propósito**: condicionados a un sistema de evaluación | [`docs/ROADMAP.md`](docs/ROADMAP.md) |
 
-**Quality gates (local run, Python 3.13):** 653 tests passing (1 real-network test skipped by design) ·
-`ruff` clean · `mypy` clean (strict on models and protocols) · `import-linter` 8/8 architecture contracts kept.
-The same checks run in CI on every push.
+**Controles de calidad (ejecución local, Python 3.13):** 653 tests en verde (1 test de red real omitido a propósito) ·
+`ruff` limpio · `mypy` limpio (estricto en modelos y protocolos) · `import-linter`: 8/8 contratos de arquitectura.
+Los mismos controles se ejecutan en CI en cada push.
 
-**Size:** ~6k lines of Python in `src/`, ~5k lines of tests, ~11k lines of design documentation, 43 architecture
-decision records, 3 formal specifications, 55 generated JSON Schemas.
+**Tamaño:** ~6k líneas de Python en `src/`, ~5k líneas de tests, ~11k líneas de documentación de diseño, 43 registros
+de decisiones de arquitectura (ADR), 3 especificaciones formales y 55 JSON Schemas generados.
 
 ---
 
-## Architecture
+## Arquitectura
 
-Target pipeline. Colour shows the current state.
+Pipeline objetivo. El color indica el estado actual.
 
-```mermaid
-flowchart TD
-    IN["URL / domain + project context"]
-    RUN["Run · deterministic workflows"]
-    ACQ["Acquisition<br/>Source → Collection → RawArtifact"]
-    NORM["Normalization per Collection<br/>+ NormalizationOutcome"]
-    EV["Evidence & provenance"]
-    TECH["Technical & on-page SEO"]
-    PERF["Search performance"]
-    INTEL["Search intelligence"]
-    AIV["AI visibility / GEO"]
-    LOC["Local & entity"]
-    RULES["Metrics & rules (deterministic)"]
-    FIND["Findings"]
-    DIAG["Diagnosis"]
-    IMPACT["Business impact"]
-    REC["Recommendations → action plan"]
-    OUT["Report · dashboard · API"]
-    REM["Re-measurement → new Run"]
-    AGENT["Agentic layer (future, gated by evaluation)"]
+![Pipeline objetivo: entrada, run, adquisición, normalización, evidencia, cinco dominios de análisis, reglas deterministas, hallazgos, diagnóstico, recomendaciones e informe, con re-medición y una futura capa agéntica](docs/assets/architecture.es.svg)
 
-    IN --> RUN
-    RUN --> ACQ
-    ACQ --> NORM
-    NORM --> EV
-    EV --> TECH
-    EV --> PERF
-    EV --> INTEL
-    EV --> AIV
-    EV --> LOC
-    TECH --> RULES
-    PERF --> RULES
-    INTEL --> RULES
-    AIV --> RULES
-    LOC --> RULES
-    RULES --> FIND
-    FIND --> DIAG
-    FIND --> IMPACT
-    DIAG --> REC
-    IMPACT --> REC
-    REC --> OUT
-    OUT -.-> REM
-    REM -.-> RUN
-    AGENT -.-> RUN
+<sub>Verde: implementado y validado · ámbar: implementado en parte (existen los contratos y un slice funcional; la
+versión genérica está en curso) · gris: especificado o planificado.</sub>
 
-    classDef done fill:#1f7a4d,stroke:#145233,color:#ffffff
-    classDef progress fill:#b7791f,stroke:#7c5212,color:#ffffff
-    classDef planned fill:#4a5568,stroke:#2d3748,color:#ffffff
-    class ACQ,EV done
-    class NORM,RUN,RULES,FIND,OUT progress
-    class IN,TECH,PERF,INTEL,AIV,LOC,DIAG,IMPACT,REC,REM,AGENT planned
-```
-
-<sub>Green: implemented and validated · amber: partly implemented (contracts and a working slice exist, the generic
-version is in progress) · grey: specified or planned.</sub>
-
-### Layers and the rules that keep them apart
+### Capas y las reglas que las separan
 
 ```text
-RAW DATA        immutable, content-addressed (sha256), stored per acquisition
-   ↓ collectors      acquire only; never interpret
-NORMALIZED      typed models, deterministic ids, explicit "not authoritative" fields
-   ↓ normalizers     pure functions of the raw bytes; one outcome record per normalization
-ANALYSIS        observations and metrics, no judgements
+DATOS RAW        inmutables, direccionados por contenido (sha256), guardados por adquisición
+   ↓ collectors      solo adquieren; nunca interpretan
+NORMALIZADOS     modelos tipados, ids deterministas, campos "no autoritativos" explícitos
+   ↓ normalizers     funciones puras de los bytes raw; un registro de resultado por normalización
+ANÁLISIS         observaciones y métricas, sin juicios
    ↓ analyzers
-RULES           deterministic checks with typed parameters → findings + evidence
+REGLAS           comprobaciones deterministas con parámetros tipados → findings + evidencia
    ↓ rules
-FINDINGS → DIAGNOSIS → RECOMMENDATION   (interpretation with LLMs only later, and evaluated)
+FINDINGS → DIAGNÓSTICO → RECOMENDACIÓN   (interpretación con LLM solo más adelante, y evaluada)
    ↓
-REPORT          pinned manifest of entity revisions, assembled and integrity-checked
+INFORME          manifiesto de revisiones fijadas, ensamblado y con comprobación de integridad
 ```
 
-These boundaries are **enforced, not just documented**: 8 `import-linter` contracts (run as a test) forbid, for
-example, the model layer importing anything else, any layer importing a later one, and the deterministic layers
-importing LLM SDKs. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Estas fronteras **se comprueban, no solo se documentan**: 8 contratos de `import-linter` (ejecutados como test)
+prohíben, por ejemplo, que la capa de modelos importe nada más, que una capa importe otra posterior o que las capas
+deterministas importen SDKs de LLM. Ver [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
 
-## How the work is planned and run
+## Cómo se planifica y se ejecuta el trabajo
 
-This project is also an experiment in **disciplined, AI-assisted engineering**: code is written together with an AI
-coding agent (Claude Code), but every step goes through explicit human decision gates.
+Este proyecto es también un experimento de **ingeniería asistida por IA con disciplina**: el código se escribe junto a
+un agente de programación con IA (Claude Code), pero cada paso pasa por puntos de decisión humanos explícitos.
 
-### Specification-driven lifecycle
+### Ciclo guiado por especificaciones
 
 ```text
 DISCOVER → SPECIFY → VERIFY → DECIDE → AUTHORIZE → IMPLEMENT → TEST → VALIDATE → FREEZE
 ```
 
-- Nothing is implemented without a specification in state `VERIFIED` and an explicit `AUTHORIZED` decision.
-- A verification pass never accepts decisions or authorizes code; open questions are recorded, not silently resolved.
-- Implementation happens in **layers with gates** (for SPEC-PIPE-001: L0 → L5). Each layer is implemented, tested and
-  validated against the specification before the next one starts. If a layer fails, work stops and the problem is
-  classified (implementation defect, specification contradiction, missing contract, unresolved decision, test defect).
+- No se implementa nada sin una especificación en estado `VERIFIED` y una decisión explícita `AUTHORIZED`.
+- Una verificación nunca acepta decisiones ni autoriza código; las preguntas abiertas se registran, no se resuelven en
+  silencio.
+- La implementación se hace **por capas con puntos de control** (en SPEC-PIPE-001: L0 → L5). Cada capa se implementa,
+  se prueba y se valida contra la especificación antes de empezar la siguiente. Si una capa falla, el trabajo se
+  detiene y el problema se clasifica (defecto de implementación, contradicción de la especificación, contrato que
+  falta, decisión sin resolver, defecto del test).
 
-### Decisions and specifications
+### Decisiones y especificaciones
 
-- [`docs/DECISIONS.md`](docs/DECISIONS.md): **43 architecture decision records** (ADR-001 … ADR-043). Each one
-  states context, problem, options considered, decision, consequences and invariants. ADR-032 is formally deferred,
-  ADR-042 and ADR-043 are proposed, the rest are accepted.
-- [`docs/specifications/`](docs/specifications): formal specifications with contracts, invariants and acceptance
-  criteria mapped to tests. SPEC-PIPE-001 went through three verification rounds before being accepted.
-- [`PROJECT_STATE.md`](PROJECT_STATE.md): the single source of truth for what is decided, verified, implemented and
-  next. [`docs/checkpoints/`](docs/checkpoints): hand-off notes between working sessions.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): **43 registros de decisiones de arquitectura** (ADR-001 … ADR-043). Cada
+  uno recoge contexto, problema, alternativas, decisión, consecuencias e invariantes. ADR-032 está diferida
+  formalmente, ADR-042 y ADR-043 están propuestas y el resto, aceptadas.
+- [`docs/specifications/`](docs/specifications): especificaciones formales con contratos, invariantes y criterios de
+  aceptación enlazados a tests. SPEC-PIPE-001 pasó tres rondas de verificación antes de aceptarse.
+- [`PROJECT_STATE.md`](PROJECT_STATE.md): la fuente única de verdad sobre qué está decidido, verificado, implementado y
+  qué viene después. [`docs/checkpoints/`](docs/checkpoints): notas de traspaso entre sesiones de trabajo.
 
-### Rules for the AI agent
+### Reglas para el agente de IA
 
-[`AGENTS.md`](AGENTS.md) is the operating manual the agent must follow: no implementation without specification,
-epistemic labels on every claim (fact / observation / inference / hypothesis), "uncertainty → stop", a fixed format
-for reporting contradictions, data-confidentiality rules, and no commits without the owner's instruction. Two reusable,
-analysis-only skills live in [`.claude/skills/`](.claude/skills): one for architecture decisions and one as a gate
-before integrating any external data source.
+[`AGENTS.md`](AGENTS.md) es el manual que el agente debe seguir: nada de implementar sin especificación, etiquetas
+epistémicas en cada afirmación (hecho / observación / inferencia / hipótesis), "incertidumbre → parar", un formato fijo
+para reportar contradicciones, reglas de confidencialidad de datos y ningún commit sin indicación del propietario. En
+[`.claude/skills/`](.claude/skills) hay dos skills reutilizables de solo análisis: una para decisiones de arquitectura y
+otra como control previo antes de integrar cualquier fuente de datos externa.
 
-### Data governance
+### Gobierno de datos
 
-No client data, crawled domains or credentials ever enter the repository, tests or docs. Fixtures are synthetic
-(`example.com`); real exports live in git-ignored folders. Tests block network access (rule T-17).
-See [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md).
+Ningún dato de cliente, dominio rastreado ni credencial entra en el repositorio, los tests o la documentación. Los
+fixtures son sintéticos (`example.com`) y los exports reales viven en carpetas ignoradas por git. Los tests bloquean el
+acceso a la red (regla T-17). Ver [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md).
 
 ---
 
-## Engineering highlights
+## Aspectos de ingeniería destacados
 
-| Topic | What was done | Reference |
+| Tema | Qué se hizo | Referencia |
 |---|---|---|
-| Immutable, traceable raw data | raw bytes stored per acquisition and addressed by sha256; entities are append-only revisions; projects are isolated in storage | ADR-009, ADR-019, ADR-033, ADR-034, `storage/filesystem.py` |
-| Acquisition is not analysis | `Source`, `Collection`, `RawArtifact` and `Run` are separate concepts with separate lifecycles | ADR-025, ADR-026 |
-| Reproducible normalization | deterministic ids from declared inputs only; idempotent writes (same data = no-op, different data = conflict) | ADR-036, ADR-037 |
-| Failure taxonomy | framing failure → `rejected` record; defective unit → counted discard; system failure → exception, nothing persisted; a defect in what the source sent is data, not an error | ADR-039, ADR-041 |
-| Absence is explicit | a field can be `not_supported`, `not_available` (with a reason) or `mapping_unverified`; missing data is never read as zero | ADR-028, ADR-036, ADR-039 |
-| Polite, reproducible crawler | robots.txt per RFC 9309, rate limit, explicit user agent and limits, all part of the request fingerprint; coverage report of failed and skipped units | ADR-035 |
-| Measurement kinds | 13 closed kinds (field, lab, crawl observation, SERP observation, third-party estimate, AI answer…) that must not be mixed silently | `docs/COLLECTOR_ARCHITECTURE.md` §7 |
-| Confidence is not truth | `confidence` always declares its method; an LLM's self-reported confidence does not count | ADR-013 |
-| Evidence on two axes | nature (observational, experimental, derived) is separate from origin (collector, rule, human…); an LLM does not produce evidence | ADR-014 |
-| Architecture as tests | import contracts, including a custom contract that forbids specific SDK sub-modules in deterministic layers | ADR-010, ADR-024, `tools/import_contracts.py` |
+| Datos raw inmutables y trazables | bytes raw guardados por adquisición y direccionados por sha256; entidades con revisiones append-only; proyectos aislados en el storage | ADR-009, ADR-019, ADR-033, ADR-034, `storage/filesystem.py` |
+| Adquirir no es analizar | `Source`, `Collection`, `RawArtifact` y `Run` son conceptos separados con ciclos de vida separados | ADR-025, ADR-026 |
+| Normalización reproducible | ids deterministas a partir solo de entradas declaradas; escrituras idempotentes (mismos datos = no-op, datos distintos = conflicto) | ADR-036, ADR-037 |
+| Taxonomía de fallos | fallo del marco → registro `rejected`; unidad defectuosa → descarte contabilizado; fallo del sistema → excepción, nada persistido; un defecto de lo que envió la fuente es un dato, no un error | ADR-039, ADR-041 |
+| Ausencia explícita | un campo puede ser `not_supported`, `not_available` (con motivo) o `mapping_unverified`; la falta de datos nunca se lee como cero | ADR-028, ADR-036, ADR-039 |
+| Crawler cortés y reproducible | robots.txt según RFC 9309, límite de frecuencia, user agent y límites explícitos, todo dentro de la huella de la petición; informe de cobertura de unidades fallidas y omitidas | ADR-035 |
+| Tipos de medición | 13 tipos cerrados (campo, laboratorio, observación de crawl, observación de SERP, estimación de terceros, respuesta de IA…) que no se pueden mezclar en silencio | `docs/COLLECTOR_ARCHITECTURE.md` §7 |
+| La confianza no es verdad | `confidence` declara siempre su método; la confianza que declara un LLM sobre sí mismo no cuenta | ADR-013 |
+| Evidencia en dos ejes | la naturaleza (observacional, experimental, derivada) va separada del origen (collector, regla, humano…); un LLM no produce evidencia | ADR-014 |
+| Arquitectura como tests | contratos de imports, incluido uno propio que prohíbe submódulos concretos de SDKs en las capas deterministas | ADR-010, ADR-024, `tools/import_contracts.py` |
 
 ---
 
-## A 10-minute tour for reviewers
+## Recorrido de 10 minutos para revisores
 
-1. [`PROJECT_STATE.md`](PROJECT_STATE.md): where the project stands and why.
-2. [`docs/PRODUCT_VISION.en.md`](docs/PRODUCT_VISION.en.md): what it is meant to become.
-3. [`docs/ARCHITECTURE.en.md`](docs/ARCHITECTURE.en.md), [`docs/DATA_MODEL.en.md`](docs/DATA_MODEL.en.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md) (start with ADR-025
-   and ADR-034 to ADR-041).
+1. [`PROJECT_STATE.md`](PROJECT_STATE.md): dónde está el proyecto y por qué.
+2. [`docs/PRODUCT_VISION.md`](docs/PRODUCT_VISION.md): qué pretende llegar a ser.
+3. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) y [`docs/DECISIONS.md`](docs/DECISIONS.md) (empezar por ADR-025 y
+   ADR-034 a ADR-041).
 4. [`docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md`](docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md):
-   a complete specification with contracts, invariants, layered plan and acceptance criteria.
-5. Code: [`models/collection.py`](src/agentic_seo/models/collection.py),
+   una especificación completa con contratos, invariantes, plan por capas y criterios de aceptación.
+5. Código: [`models/collection.py`](src/agentic_seo/models/collection.py),
    [`storage/filesystem.py`](src/agentic_seo/storage/filesystem.py),
    [`collectors/native_crawler.py`](src/agentic_seo/collectors/native_crawler.py),
    [`normalizers/http_exchange.py`](src/agentic_seo/normalizers/http_exchange.py),
@@ -229,80 +183,83 @@ See [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md).
    [`tests/test_crawl_normalization.py`](tests/test_crawl_normalization.py),
    [`tests/test_architecture.py`](tests/test_architecture.py).
 
-The key documents are available in English: [product vision](docs/PRODUCT_VISION.en.md), [architecture](docs/ARCHITECTURE.en.md), [data model](docs/DATA_MODEL.en.md), [roadmap](docs/ROADMAP.en.md) and [project state](PROJECT_STATE.md). The remaining design documents (ADRs, specifications, source studies) are written in Spanish; code, identifiers, docstrings and commit messages are in English.
+La documentación de diseño está en español. Los documentos clave también tienen versión en inglés (`*.en.md`):
+visión de producto, arquitectura, modelo de datos y roadmap; `PROJECT_STATE.md` está en inglés. El código, los
+identificadores, los docstrings y los mensajes de commit están en inglés.
 
 ---
 
-## Repository map
+## Mapa del repositorio
 
 ```text
 src/agentic_seo/
-├── models/        typed data contracts (Pydantic v2); imports nothing else from the package
-├── protocols.py   layer interfaces (Collector, Normalizer, Analyzer, Rule, Interpreter, Repository, Reporter)
-├── collectors/    native crawler, acquisition runner and lifecycle, HTTP transport (stdlib + fake), clock
-├── web/           pure web logic: URL normalization, robots.txt, sitemaps, HTML extraction, headers, links
-├── normalizers/   crawl normalizer (HTTP exchange → CrawlResource / HtmlDocument); Phase 0 CSV normalizer
-├── analyzers/     Phase 0 slice analyzer
-├── rules/         Phase 0 slice rule
-├── storage/       filesystem repository: append-only entities, raw per acquisition, idempotent writes
-├── reports/       report assembler (pinned manifest + integrity checks) and JSON reporter
-├── catalog/       controlled catalogue of finding codes
-├── settings.py    configuration (defaults < YAML < environment)
-├── logging.py     structured JSON logging with secret redaction
-└── agents/ workflows/ interpreters/ sources/   reserved for later phases, intentionally empty
-tests/             653 tests: models, contracts, architecture, crawler, normalization, storage, provenance, slice
-docs/              architecture, decisions, specifications, roadmap, sources, data model, schemas/
-scripts/           JSON Schema export
-tools/             custom import-linter contract
+├── models/        contratos de datos tipados (Pydantic v2); no importa nada más del paquete
+├── protocols.py   interfaces de capa (Collector, Normalizer, Analyzer, Rule, Interpreter, Repository, Reporter)
+├── collectors/    crawler nativo, runner de adquisición y ciclo de vida, transporte HTTP (stdlib + fake), reloj
+├── web/           lógica web pura: normalización de URLs, robots.txt, sitemaps, extracción HTML, cabeceras, enlaces
+├── normalizers/   normalizer de crawl (intercambio HTTP → CrawlResource / HtmlDocument); normalizer CSV de la Fase 0
+├── analyzers/     analyzer del slice de la Fase 0
+├── rules/         regla del slice de la Fase 0
+├── storage/       repositorio en filesystem: entidades append-only, raw por adquisición, escrituras idempotentes
+├── reports/       ensamblador de informes (manifiesto fijado + comprobaciones de integridad) y reporter JSON
+├── catalog/       catálogo controlado de códigos de finding
+├── settings.py    configuración (defaults < YAML < entorno)
+├── logging.py     logging estructurado en JSON con redacción de secretos
+└── agents/ workflows/ interpreters/ sources/   reservados para fases posteriores, vacíos a propósito
+tests/             653 tests: modelos, contratos, arquitectura, crawler, normalización, storage, provenance, slice
+docs/              arquitectura, decisiones, especificaciones, roadmap, fuentes, modelo de datos, schemas/
+scripts/           exportación de JSON Schemas
+tools/             contrato propio de import-linter
 ```
 
 ---
 
-## Quickstart
+## Puesta en marcha
 
-Requires Python ≥ 3.11 (CI runs 3.13). No credentials, accounts or network access are needed.
+Requiere Python ≥ 3.11 (el CI usa 3.13). No hacen falta credenciales, cuentas ni acceso a la red.
 
 ```bash
 python -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"     # Windows: .venv\Scripts\python
-.venv/bin/python -m pytest                      # includes the end-to-end vertical slice
-.venv/bin/lint-imports                          # 8 architecture contracts
+.venv/bin/python -m pytest                      # incluye el vertical slice de extremo a extremo
+.venv/bin/lint-imports                          # 8 contratos de arquitectura
 .venv/bin/ruff check src tests scripts tools
 .venv/bin/mypy
-.venv/bin/python scripts/export_schemas.py      # regenerates docs/schemas/
+.venv/bin/python scripts/export_schemas.py      # regenera docs/schemas/
 ```
 
-The vertical slice runs in `tests/conftest.py::run_vertical_slice` and is checked by `tests/test_vertical_slice.py`
-and `tests/test_provenance.py`. Optional configuration: copy `config/project.example.yaml` to
-`config/<project>.yaml` and `.env.example` to `.env`.
+El vertical slice se ejecuta en `tests/conftest.py::run_vertical_slice` y lo comprueban `tests/test_vertical_slice.py`
+y `tests/test_provenance.py`. Configuración opcional: copiar `config/project.example.yaml` a `config/<proyecto>.yaml`
+y `.env.example` a `.env`.
 
 ---
 
-## Roadmap (direction, not a commitment)
+## Roadmap (dirección, no compromiso)
 
-| Step | Content |
+| Paso | Contenido |
 |---|---|
-| 0 · Foundations | SPEC-PIPE-001 layers L1–L5 (catalogues, collector contract, normalization driver, storage indices, contract tests), then SPEC-PIPE-002 (Run, Observation, analysis entry) |
-| 1 | URL → crawl → normalization → technical SEO analysis → findings → recommendations → report |
-| 2–4 | Search intelligence, search performance with business impact and history, AI visibility, local & entity (order still open) |
-| Before any critical LLM use | Evaluation harness: gold sets, human annotation, quality gates |
-| Later | LLM-assisted diagnosis (evaluated), then an agentic orchestration layer on top of the deterministic workflows |
+| 0 · Cimientos | capas L1–L5 de SPEC-PIPE-001 (catálogos, contrato de collector, driver de normalización, índices de storage, tests de contrato) y después SPEC-PIPE-002 (Run, Observation, entrada al análisis) |
+| 1 | URL → crawl → normalización → análisis de SEO técnico → findings → recomendaciones → informe |
+| 2–4 | Search intelligence, search performance con impacto de negocio e histórico, visibilidad en IA, local y entidad (orden aún abierto) |
+| Antes de cualquier uso crítico de LLM | Sistema de evaluación: gold sets, anotación humana, controles de calidad |
+| Más adelante | Diagnóstico asistido por LLM (evaluado) y después una capa de orquestación agéntica sobre los workflows deterministas |
 
-Details: [`docs/ROADMAP.en.md`](docs/ROADMAP.en.md) and [`docs/PRODUCT_VISION.en.md`](docs/PRODUCT_VISION.en.md) §12.
+Detalle: [`docs/ROADMAP.md`](docs/ROADMAP.md) y [`docs/PRODUCT_VISION.md`](docs/PRODUCT_VISION.md) §12.
 
 ---
 
-## Related projects
+## Proyectos relacionados
 
-- **AI Search Diagnostic Lab**: a controlled research lab that builds its own corpus, ground truth and retrieval
-  pipelines to study how evidence is retrieved and used, without querying real AI engines. Its methodology informs
-  the evaluation approach here (publication in preparation).
-- **GEO Gauntlet**: a methodology for measuring how a brand appears in AI-generated answers: prompt design,
-  repetitions, scoring and reporting (publication in preparation).
+- **AI Search Diagnostic Lab**: un laboratorio de investigación controlado que construye su propio corpus, su ground
+  truth y sus pipelines de recuperación para estudiar cómo se recupera y se usa la evidencia, sin consultar motores
+  de IA reales. Su metodología orienta el enfoque de evaluación de este proyecto (publicación en preparación).
+- **GEO Gauntlet**: una metodología para medir cómo aparece una marca en respuestas generadas por IA: diseño de
+  prompts, repeticiones, puntuación e informe (publicación en preparación).
 
-## Author and licence
+## Autor y licencia
 
-Designed and built by **Emanuel (SEO as Code)**.
+Diseñado y construido por **Emanuel (SEO as Code)**.
 
-Copyright © 2026. All rights reserved. The source is published so it can be read and evaluated; it is not licensed for
-reuse. See [`LICENSE`](LICENSE). For questions or permissions, contact the author through GitHub.
+Copyright © 2026. Todos los derechos reservados. El código se publica para que se pueda leer y evaluar; no se concede
+licencia de reutilización. Ver [`LICENSE`](LICENSE). Para preguntas o permisos, contactar con el autor a través de
+GitHub.
