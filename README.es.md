@@ -234,8 +234,9 @@ acceso a la red (regla T-17). Ver [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNAN
    [`tests/test_crawl_normalization.py`](tests/test_crawl_normalization.py),
    [`tests/test_architecture.py`](tests/test_architecture.py).
 
-La mayor parte de la documentación de diseño está en español; el código, los identificadores, los docstrings y los
-mensajes de commit están en inglés.
+La documentación de diseño está en español. Los documentos clave también tienen versión en inglés (`*.en.md`):
+visión de producto, arquitectura, modelo de datos y roadmap; `PROJECT_STATE.md` está en inglés. El código, los
+identificadores, los docstrings y los mensajes de commit están en inglés.
 
 ---
 

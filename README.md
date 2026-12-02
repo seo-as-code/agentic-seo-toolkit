@@ -215,8 +215,8 @@ See [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md).
 ## A 10-minute tour for reviewers
 
 1. [`PROJECT_STATE.md`](PROJECT_STATE.md): where the project stands and why.
-2. [`docs/PRODUCT_VISION.md`](docs/PRODUCT_VISION.md): what it is meant to become.
-3. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md) (start with ADR-025
+2. [`docs/PRODUCT_VISION.en.md`](docs/PRODUCT_VISION.en.md): what it is meant to become.
+3. [`docs/ARCHITECTURE.en.md`](docs/ARCHITECTURE.en.md), [`docs/DATA_MODEL.en.md`](docs/DATA_MODEL.en.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md) (start with ADR-025
    and ADR-034 to ADR-041).
 4. [`docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md`](docs/specifications/PIPELINE_ACQUISITION_NORMALIZATION.md):
    a complete specification with contracts, invariants, layered plan and acceptance criteria.
@@ -229,7 +229,7 @@ See [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md).
    [`tests/test_crawl_normalization.py`](tests/test_crawl_normalization.py),
    [`tests/test_architecture.py`](tests/test_architecture.py).
 
-Most design documents are written in Spanish; code, identifiers, docstrings and commit messages are in English.
+The key documents are available in English: [product vision](docs/PRODUCT_VISION.en.md), [architecture](docs/ARCHITECTURE.en.md), [data model](docs/DATA_MODEL.en.md), [roadmap](docs/ROADMAP.en.md) and [project state](PROJECT_STATE.md). The remaining design documents (ADRs, specifications, source studies) are written in Spanish; code, identifiers, docstrings and commit messages are in English.
 
 ---
 
@@ -288,7 +288,7 @@ and `tests/test_provenance.py`. Optional configuration: copy `config/project.exa
 | Before any critical LLM use | Evaluation harness: gold sets, human annotation, quality gates |
 | Later | LLM-assisted diagnosis (evaluated), then an agentic orchestration layer on top of the deterministic workflows |
 
-Details: [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/PRODUCT_VISION.md`](docs/PRODUCT_VISION.md) §12.
+Details: [`docs/ROADMAP.en.md`](docs/ROADMAP.en.md) and [`docs/PRODUCT_VISION.en.md`](docs/PRODUCT_VISION.en.md) §12.
 
 ---
 
