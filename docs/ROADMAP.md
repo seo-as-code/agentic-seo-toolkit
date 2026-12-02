@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Nota de nomenclatura (diciembre de 2026):** «GEO Gauntlet» se publicó como [ai-visibility-benchmark](https://github.com/seo-as-code/ai-visibility-benchmark) y «AI Search Diagnostic Lab» como [glassbox-ai-search](https://github.com/seo-as-code/glassbox-ai-search). Este documento conserva los nombres originales porque es un registro histórico.
+
 ```text
 PHASE 0  Architecture, Contracts & Vertical Slice         (cerrada, commit 5ac51c9)
    ↓

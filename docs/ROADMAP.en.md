@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Naming note (December 2026):** "GEO Gauntlet" was published as [ai-visibility-benchmark](https://github.com/seo-as-code/ai-visibility-benchmark) and "AI Search Diagnostic Lab" as [glassbox-ai-search](https://github.com/seo-as-code/glassbox-ai-search). This document keeps the original names because it is a historical record.
+
 > English translation of [`ROADMAP.md`](ROADMAP.md). The Spanish version is the reference; if they differ, the
 > Spanish one prevails.
 

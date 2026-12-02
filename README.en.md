@@ -243,11 +243,13 @@ Details: [`docs/ROADMAP.en.md`](docs/ROADMAP.en.md) and [`docs/PRODUCT_VISION.en
 
 ## Related projects
 
-- **AI Search Diagnostic Lab**: a controlled research lab that builds its own corpus, ground truth and retrieval
-  pipelines to study how evidence is retrieved and used, without querying real AI engines. Its methodology informs
-  the evaluation approach here (publication in preparation).
-- **GEO Gauntlet**: a methodology for measuring how a brand appears in AI-generated answers: prompt design,
-  repetitions, scoring and reporting (publication in preparation).
+- **[Glassbox AI Search](https://github.com/seo-as-code/glassbox-ai-search)** (formerly "AI Search Diagnostic Lab"): a controlled research lab that builds its
+  own corpus, ground truth and retrieval pipelines to study how evidence is retrieved and used, without querying
+  real AI engines. Its methodology informs the evaluation approach here.
+- **[AI Visibility Benchmark](https://github.com/seo-as-code/ai-visibility-benchmark)** (formerly "GEO Gauntlet"): a reproducible methodology for measuring how a
+  brand appears in AI-generated answers: prompt design, repetitions, scoring and reporting.
+- **[GEO case study](https://github.com/seo-as-code/geo-ai-visibility-case-study)**: the first real-world application of that measurement to a B2B SaaS, with a technical
+  audit and a homepage redesign.
 
 ## Author and licence
 

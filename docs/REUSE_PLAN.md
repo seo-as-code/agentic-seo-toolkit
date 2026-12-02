@@ -1,5 +1,7 @@
 # Plan de reutilización (Fase 1A)
 
+> **Nota de nomenclatura (diciembre de 2026):** «GEO Gauntlet» se publicó como [ai-visibility-benchmark](https://github.com/seo-as-code/ai-visibility-benchmark) y «AI Search Diagnostic Lab» como [glassbox-ai-search](https://github.com/seo-as-code/glassbox-ai-search). Este documento conserva los nombres originales porque es un registro histórico.
+
 > Inspección de **solo lectura**. No se ha copiado ni importado código. No se ha ejecutado
 > nada que requiera credenciales. Complementa `REUSE_INVENTORY.md` (Fase 0) con una
 > clasificación por capacidad.

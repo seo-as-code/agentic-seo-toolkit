@@ -1,5 +1,7 @@
 # Inventario de reutilización
 
+> **Nota de nomenclatura (diciembre de 2026):** «GEO Gauntlet» se publicó como [ai-visibility-benchmark](https://github.com/seo-as-code/ai-visibility-benchmark) y «AI Search Diagnostic Lab» como [glassbox-ai-search](https://github.com/seo-as-code/glassbox-ai-search). Este documento conserva los nombres originales porque es un registro histórico.
+
 Inventario de **solo lectura** hecho en la Fase 0. Ningún proyecto existente se ha modificado.
 Estrategia: `capacidad existente → adapter → contrato interno` (ADR-001).
 Siguiendo las reglas de confidencialidad establecidas en `docs/DATA_GOVERNANCE.md`, los
