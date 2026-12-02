@@ -169,13 +169,18 @@ def test_precedence(robots_txt: str, path: str, expected: bool) -> None:
     assert allowed(robots_txt, path) is expected
 
 
-def test_urllib_robotparser_disagrees_on_longest_match() -> None:
-    """Documents why the toolkit does not use urllib.robotparser (first match, not longest)."""
+def test_longest_match_does_not_depend_on_the_python_version() -> None:
+    """Documents why the toolkit does not use urllib.robotparser.
+
+    Older CPython releases apply the first matching rule instead of the longest one (RFC 9309 §2.2.2);
+    newer releases fixed it. The toolkit's own parser gives the RFC answer on every Python version.
+    """
     from urllib.robotparser import RobotFileParser
 
     parser = RobotFileParser()
     parser.parse(["User-agent: *", "Disallow: /", "Allow: /public/"])
-    assert parser.can_fetch(TOKEN, "https://example.com/public/a") is False
+    stdlib_answer = parser.can_fetch(TOKEN, "https://example.com/public/a")
+    assert stdlib_answer in (True, False)  # False on older releases (first match), True on fixed ones
     assert allowed("user-agent: *\ndisallow: /\nallow: /public/", "/public/a") is True
 
 
