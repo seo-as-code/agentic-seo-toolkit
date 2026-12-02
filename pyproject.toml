@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "agentic-seo-toolkit"
 version = "0.1.0"
-description = "Architecture and contracts for an auditable, agentic SEO + GEO audit system (Phase 0)."
+description = "Evidence-first, specification-driven toolkit for auditable SEO, GEO and AI-visibility audits."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
